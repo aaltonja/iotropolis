@@ -1,0 +1,1 @@
+Monorepo to contain all the required things to run home system
