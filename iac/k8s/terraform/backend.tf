@@ -1,7 +1,7 @@
 terraform {
   backend "s3" {
     bucket = "iotropolis-terraform-state"
-    key     = "k8s/terraform.tfstate"
-    region  = "eu-north-1"
+    key    = "k8s/terraform.tfstate"
+    region = "eu-north-1"
   }
 }

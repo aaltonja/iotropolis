@@ -1,7 +1,7 @@
 variable "namespace" {
   description = "Namespace to deploy Grafana"
   type        = string
-  default = "grafana"
+  default     = "grafana"
 }
 
 variable "replicas" {

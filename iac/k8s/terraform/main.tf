@@ -12,5 +12,5 @@ module "grafana" {
   source = "./modules/grafana"
 
   namespace = kubernetes_namespace.monitoring.metadata.0.name
-  replicas = var.grafana_replicas
+  replicas  = var.grafana_replicas
 }
