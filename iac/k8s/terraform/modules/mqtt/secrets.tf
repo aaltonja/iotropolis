@@ -1,0 +1,12 @@
+resource "kubernetes_secret_v1" "mosquitto_passwords" {
+  metadata {
+    name      = "${var.release_name}-passwords"
+    namespace = var.namespace
+  }
+
+  type = "Opaque"
+
+  data = {
+    passwords = local.password_file_content
+  }
+}

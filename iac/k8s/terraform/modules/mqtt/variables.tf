@@ -1,3 +1,9 @@
+variable "namespace" {
+  description = "Namespace where the Mosquitto deployment will be created"
+  type        = string
+  default     = "mqtt"
+}
+
 variable "release_name" {
   description = "Name of the Mosquitto release"
   type        = string
@@ -26,4 +32,16 @@ variable "websocket_port" {
   description = "Port for the MQTT over Websockets protocol"
   type        = number
   default     = 9001
+}
+
+variable "mosquitto_user_grants" {
+  description = "List of Mosquitto users with their passwords and permissions"
+  type = list(object({
+    username = string
+    password = string
+    grants = list(object({
+      type  = string
+      topic = string
+    }))
+  }))
 }
