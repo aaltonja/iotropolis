@@ -14,6 +14,26 @@ resource "kubernetes_horizontal_pod_autoscaler_v2" "mosquitto" {
     min_replicas = var.replicas
     max_replicas = var.replicas > 3 ? 3 : var.replicas
 
-    target_cpu_utilization_percentage = 80
+    metric {
+      type = "Resource"
+      resource {
+        name = "cpu"
+        target {
+          type                = "Utilization"
+          average_utilization = 80
+        }
+      }
+    }
+
+    metric {
+      type = "Resource"
+      resource {
+        name = "memory"
+        target {
+          type                = "Utilization"
+          average_utilization = 80
+        }
+      }
+    }
   }
 }

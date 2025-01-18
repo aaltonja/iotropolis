@@ -1,18 +1,23 @@
 resource "helm_release" "zigbee2mqtt" {
   name       = var.release_name
-  namespace  = kubernetes_namespace.zigbee2mqtt.metadata.0.name
+  namespace  = var.namespace
   chart      = "zigbee2mqtt"
   repository = "https://koenkk.github.io/zigbee2mqtt-chart"
   version    = "2.0.0"
 
+  # Downgrade the image tag to 1.37.1 if getting errors like
+  # Error: EROFS: read-only file system, open '/app/data/configuration.yaml'...
+  # from 1.37.1 -> there is an issue https://github.com/Koenkk/zigbee2mqtt-chart/issues/4
+  # At least 2.0.0 fails immediatly
+
   values = [yamlencode(
     {
+      nameOverride = var.release_name
       image = {
-        tag = "1.42.0"
+        tag = "1.42.0" # test downgrading to 1.37.1 if 
       }
-      mqtt = {
-        base_topic = "zigbee2mqtt"
-        server     = "mqtt://mosquitto.mosquitto.svc.cluster.local:1883"
+      service = {
+        type = "ClusterIP"
       }
       statefulset = {
         storage = {
@@ -21,14 +26,40 @@ resource "helm_release" "zigbee2mqtt" {
           storageClassName = "microk8s-hostpath"
         }
       }
-      serial = {
-        port = "/dev/ttyUSB0" # Update this to the USB path for your Zigbee dongle
-      }
       zigbee2mqtt = {
+        permit_join = var.permit_join
+        mqtt = {
+          base_topic = var.mqtt_config.base_topic
+          server     = "mqtt://${var.mqtt_config.server}"
+          user       = var.mqtt_config.user
+          password   = var.mqtt_config.password
+        }
+        serial = {
+          adapter = "ember" # based on USB chipset
+          port    = "/dev/ttyUSB0"
+        }
         homeassistant = {
           enabled = false
         }
+        advanced = {
+          log_level = "warn"
+        }
       }
+      volumeMounts = [
+        {
+          name      = "usb"
+          mountPath = "/dev/ttyUSB0"
+        }
+      ]
+      volumes = [
+        {
+          name = "usb"
+          hostPath = {
+            path = "/dev/ttyUSB0"
+            type = "CharDevice"
+          }
+        },
+      ]
     }
   )]
 }

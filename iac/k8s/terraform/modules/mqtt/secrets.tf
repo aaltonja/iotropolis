@@ -7,6 +7,8 @@ resource "kubernetes_secret_v1" "mosquitto_passwords" {
   type = "Opaque"
 
   data = {
-    passwords = local.password_file_content
+    "passwords.txt" = join("\n", [
+      for user in var.mosquitto_user_grants : "${user.user}:${user.password}"
+    ])
   }
 }

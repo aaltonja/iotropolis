@@ -37,7 +37,7 @@ variable "websocket_port" {
 variable "mosquitto_user_grants" {
   description = "List of Mosquitto users with their passwords and permissions"
   type = list(object({
-    username = string
+    user     = string
     password = string
     grants = list(object({
       type  = string

@@ -40,3 +40,12 @@ alias kubectl='microk8s kubectl'
 kubectl get nodes
 
 # Config HA cluster if more than one Pi is used
+
+# *******
+# Sonoff Zigbee 3.0 USB Dongle Plus V2 - Zigbee coordinator
+# *******
+
+# The time of writing this the coordinator's firmware were 6.x.x where the required version is 7.4.x
+# See for more details:
+# https://www.zigbee2mqtt.io/guide/adapters/emberznet.html
+# https://darkxst.github.io/silabs-firmware-builder/
