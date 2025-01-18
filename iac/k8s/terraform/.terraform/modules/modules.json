@@ -1,1 +1,0 @@
-{"Modules":[{"Key":"","Source":"","Dir":"."},{"Key":"mqtt","Source":"./modules/mqtt","Dir":"modules/mqtt"},{"Key":"zigbee2mqtt","Source":"./modules/zigbee2mqtt","Dir":"modules/zigbee2mqtt"}]}
