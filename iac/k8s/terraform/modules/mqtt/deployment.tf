@@ -28,10 +28,10 @@ resource "kubernetes_deployment_v1" "mosquitto" {
         }
         init_container {
           name  = "generate-hashed-passwords"
-          image = "eclipse-mosquitto:latest" # You can use any image with `mosquitto_passwd`
+          image = "eclipse-mosquitto:${var.image_tag}" # You can use any image with `mosquitto_passwd`
           command = [
             "/bin/sh", "-c",
-            "ls -l /mosquitto/config && cp /mosquitto/config/passwords.txt /mosquitto/config/passwords_hashed/passwords_hashed.txt && mosquitto_passwd -U /mosquitto/config/passwords_hashed/passwords_hashed.txt && chmod 0700 /mosquitto/config/passwords_hashed/passwords_hashed.txt"
+            "cp /mosquitto/config/passwords.txt /mosquitto/config/passwords_hashed/passwords_hashed.txt && mosquitto_passwd -U /mosquitto/config/passwords_hashed/passwords_hashed.txt && chmod 0700 /mosquitto/config/passwords_hashed/passwords_hashed.txt"
           ]
 
 
