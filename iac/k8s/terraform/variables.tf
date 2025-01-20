@@ -8,6 +8,12 @@ variable "kubeconfig_path" {
   }
 }
 
+variable "zigbee_permit_join" {
+  description = "Enable devices to join the Zigbee network"
+  type        = bool
+  default     = false
+}
+
 variable "mqtt_namespace" {
   description = "Namespace where the Mosquitto deployment will be created"
   type        = string

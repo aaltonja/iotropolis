@@ -33,6 +33,8 @@ module "mqtt" {
 module "zigbee2mqtt" {
   source = "./modules/zigbee2mqtt"
 
+  permit_join = var.zigbee_permit_join
+
   mqtt_config = {
     server     = "${var.mqtt_release_name}.${var.mqtt_namespace}.svc.cluster.local:${var.mqtt_mqtt_port}"
     base_topic = "zigbee2mqtt"
