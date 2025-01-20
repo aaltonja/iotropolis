@@ -22,7 +22,7 @@ resource "kubernetes_config_map_v1" "mosquitto_config" {
       log_type error
       log_type warning
       log_type notice
-      connection_messages false
+      connection_messages true
       log_timestamp true
     EOT
   }

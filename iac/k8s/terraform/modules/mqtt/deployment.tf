@@ -18,6 +18,11 @@ resource "kubernetes_deployment_v1" "mosquitto" {
         labels = {
           app = var.release_name
         }
+        annotations = {
+          "checksum/config"    = "${base64sha256(kubernetes_config_map_v1.mosquitto_config.data["mosquitto.conf"])}"
+          "checksum/acl"       = "${base64sha256(kubernetes_config_map_v1.mosquitto_acl.data["mosquitto.acl"])}"
+          "checksum/passwords" = "${base64sha256(kubernetes_secret_v1.mosquitto_passwords.data["passwords.txt"])}"
+        }
       }
 
       spec {
