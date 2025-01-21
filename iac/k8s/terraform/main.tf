@@ -14,18 +14,18 @@ module "mqtt" {
   namespace    = var.mqtt_namespace
   release_name = var.mqtt_release_name
   replicas     = 1
+  mqtt_port    = var.mqtt_mqtt_port
 
   mosquitto_user_grants = [
     {
-      user     = local.mosquitto_users.zigbee2mqtt.name
-      password = local.mosquitto_users.zigbee2mqtt.password
+      user     = local.mosquitto_users.z2m.name
+      password = local.mosquitto_users.z2m.password
       grants = [
         {
           type  = "readwrite"
-          topic = "zigbee2mqtt/#"
+          topic = "z2m/#"
         },
       ]
-      mqtt_port = var.mqtt_mqtt_port
     },
   ]
 }
@@ -37,9 +37,9 @@ module "zigbee2mqtt" {
 
   mqtt_config = {
     server     = "${var.mqtt_release_name}.${var.mqtt_namespace}.svc.cluster.local:${var.mqtt_mqtt_port}"
-    base_topic = "zigbee2mqtt"
-    user       = local.mosquitto_users.zigbee2mqtt.name
-    password   = local.mosquitto_users.zigbee2mqtt.password
+    base_topic = "z2m"
+    user       = local.mosquitto_users.z2m.name
+    password   = local.mosquitto_users.z2m.password
   }
 
   depends_on = [module.mqtt]
