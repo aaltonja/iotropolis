@@ -39,10 +39,10 @@ resource "helm_release" "zigbee2mqtt" {
           port    = "/dev/ttyUSB0"
         }
         homeassistant = {
-          enabled = false
+          enabled = true
         }
         advanced = {
-          log_level = "warn"
+          log_level = "info"
         }
       }
       volumeMounts = [

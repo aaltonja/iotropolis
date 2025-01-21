@@ -27,6 +27,20 @@ module "mqtt" {
         },
       ]
     },
+    {
+      user     = local.mosquitto_users.hass.name
+      password = local.mosquitto_users.hass.password
+      grants = [
+        {
+          type  = "readwrite"
+          topic = "z2m/#"
+        },
+        {
+          type  = "readwrite"
+          topic = "homeassistant/#"
+        }
+      ]
+    },
   ]
 }
 
@@ -40,6 +54,20 @@ module "zigbee2mqtt" {
     base_topic = "z2m"
     user       = local.mosquitto_users.z2m.name
     password   = local.mosquitto_users.z2m.password
+  }
+
+  depends_on = [module.mqtt]
+}
+
+module "homeassistant" {
+  source = "./modules/homeassistant"
+
+  namespace    = "hass"
+  release_name = "hass"
+  mqtt_config = {
+    server   = "${var.mqtt_release_name}.${var.mqtt_namespace}.svc.cluster.local:${var.mqtt_mqtt_port}"
+    user     = local.mosquitto_users.hass.name
+    password = local.mosquitto_users.hass.password
   }
 
   depends_on = [module.mqtt]
