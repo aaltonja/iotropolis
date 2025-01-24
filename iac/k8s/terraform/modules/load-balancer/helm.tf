@@ -1,3 +1,6 @@
+# From version 0.13 onwards, cannot use configInline 
+# Instead use custom resources https://tech.aufomm.com/convert-metallb-configinline-to-crs-for-layer-2-protocol/
+
 resource "helm_release" "metallb" {
   name       = var.release_name
   namespace  = var.namespace
@@ -13,17 +16,6 @@ resource "helm_release" "metallb" {
       speaker = {
         tolerations = []
       }
-      #configInline = {
-      #  address-pools = [
-      #    {
-      #      name = "default"
-      #      protocol = "layer2"
-      #      addresses = [
-      #        "${var.reserved_ip}/32" # Replace with your reserved IP address or range
-      #      ]
-      #    }
-      #  ]
-      #}
     })
   ]
 }
