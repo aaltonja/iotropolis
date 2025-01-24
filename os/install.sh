@@ -1,9 +1,22 @@
+# ******
+# On local machine you may want to add
+# new entry to ~/.ssh/config file
+# Host <hostname>
+#     HostName <ip>
+#     User <username>
+#     AddKeysToAgent yes
+#     IdentityFile ~/.ssh/<private_key>
+
+
 # ****** 
 # Ubuntu Server 24.04 LTS used as OS
 # The RPi 5 case is Argon One V3
 
 # Update and upgrade
 sudo apt update && sudo apt upgrade -y
+
+# Possibly need to reboot - READ the output logs!
+sudo reboot
 
 # *******
 # Install Argon One V3 case specific things
@@ -29,15 +42,33 @@ sudo apt update && sudo apt upgrade -y
 
 sudo snap install microk8s --classic
 
-microk8s enable hostpath-storage
-
 sudo usermod -a -G microk8s $USER
+
+microk8s enable hostpath-storage
 
 microk8s status --wait-ready
 
-alias kubectl='microk8s kubectl'
+echo 'alias kubectl="microk8s kubectl"' >> ~/.bash_aliases
+
+source ~./bashrc
 
 kubectl get nodes
+
+microk8s config > microk8s-kubeconfig.yaml
+
+scp pi:/home/ubuntu/microk8s-kubeconfig.yaml ~/Desktop
+
+sudo ufw status
+
+sudo ufw enable
+
+sudo ufw allow 22/tcp
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+
+sudo ufw allow 16443/tcp # for k8s (verify from config or using kubectl cluster-info etc.)
+
+sudo ufw status
 
 # Config HA cluster if more than one Pi is used
 
