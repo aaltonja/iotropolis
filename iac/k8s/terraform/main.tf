@@ -8,6 +8,30 @@ provider "helm" {
   }
 }
 
+module "cert-manager" {
+  source = "./modules/cert-manager"
+
+  namespace    = var.cert_manager_namespace
+  release_name = var.cert_manager_release_name
+}
+
+module "load-balancer" {
+  source = "./modules/load-balancer"
+
+  namespace    = var.lb_namespace
+  release_name = var.lb_release_name
+  reserved_ip  = var.lb_reserved_ip
+}
+
+module "ingress-nginx" {
+  source = "./modules/ingress"
+
+  namespace    = var.ingress_namespace
+  release_name = var.ingress_release_name
+
+  depends_on = [module.cert-manager, module.load-balancer]
+}
+
 module "mqtt" {
   source = "./modules/mqtt"
 
@@ -70,7 +94,9 @@ module "homeassistant" {
     password = local.mosquitto_users.hass.password
   }
 
-  depends_on = [module.mqtt]
+  cluster_issuer = module.cert-manager.cluster_issuer
+
+  depends_on = [module.mqtt, module.ingress-nginx]
 }
 
 #module "grafana" {

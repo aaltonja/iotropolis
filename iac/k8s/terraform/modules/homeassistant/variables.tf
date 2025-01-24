@@ -18,3 +18,8 @@ variable "mqtt_config" {
     password = string
   })
 }
+
+variable "cluster_issuer" {
+  description = "Cluster issuer for the cert-manager"
+  type        = string
+}

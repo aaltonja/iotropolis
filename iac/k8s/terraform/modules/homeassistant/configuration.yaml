@@ -16,11 +16,3 @@ frontend:
 automation: !include automations.yaml
 script: !include scripts.yaml
 scene: !include scenes.yaml
-
-# User defined configuration
-mqtt:
-  broker: ${mqtt.broker}
-  username: ${mqtt.user}
-  password: ${mqtt.password}
-  discovery: true
-  discovery_prefix: homeassistant

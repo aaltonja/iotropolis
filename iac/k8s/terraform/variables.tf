@@ -8,6 +8,49 @@ variable "kubeconfig_path" {
   }
 }
 
+variable "cert_manager_namespace" {
+  description = "Namespace where the Cert Manager will be created"
+  type        = string
+  default     = "cert-manager"
+}
+
+variable "cert_manager_release_name" {
+  description = "Name of the Cert Manager release"
+  type        = string
+  default     = "cert-manager"
+}
+
+variable "lb_namespace" {
+  description = "Namespace where the Metal LB will be created"
+  type        = string
+  default     = "metallb"
+}
+
+variable "lb_release_name" {
+  description = "Name of the Metal LB release"
+  type        = string
+  default     = "metallb"
+}
+
+variable "lb_reserved_ip" {
+  description = "Reserved IP address for Load Balancer"
+  type        = string
+  default     = "192.168.1.129"
+}
+
+variable "ingress_namespace" {
+  description = "Namespace where the NGINX Ingress will be created"
+  type        = string
+  default     = "ingress-nginx"
+}
+
+variable "ingress_release_name" {
+  description = "Name of the NGINX Ingress release"
+  type        = string
+  default     = "ingress-nginx-controller"
+
+}
+
 variable "zigbee_permit_join" {
   description = "Enable devices to join the Zigbee network"
   type        = bool
