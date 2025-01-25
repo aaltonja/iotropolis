@@ -49,6 +49,10 @@ module "mqtt" {
           type  = "readwrite"
           topic = "z2m/#"
         },
+        {
+          type  = "readwrite"
+          topic = "homeassistant/#"
+        }
       ]
     },
     {
@@ -80,7 +84,7 @@ module "zigbee2mqtt" {
     password   = local.mosquitto_users.z2m.password
   }
 
-  depends_on = [module.mqtt]
+  depends_on = [module.mqtt, module.homeassistant]
 }
 
 module "homeassistant" {

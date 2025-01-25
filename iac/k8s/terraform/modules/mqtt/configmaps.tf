@@ -22,7 +22,7 @@ resource "kubernetes_config_map_v1" "mosquitto_config" {
       log_type error
       log_type warning
       log_type notice
-      connection_messages true
+      connection_messages false
       log_timestamp true
     EOT
   }
@@ -35,21 +35,8 @@ resource "kubernetes_config_map_v1" "mosquitto_acl" {
   }
 
   data = {
-    "mosquitto.acl" = join("\n", concat(
-      flatten([
-        for user in var.mosquitto_user_grants : [
-          for grant in user.grants : <<-EOT
-            user ${user.user}
-            topic ${grant.type} ${grant.topic}
-          EOT
-        ]
-      ]),
-      [
-        "",
-        "# Deny everything else by default",
-        "topic deny #",
-        ""
-      ]
-    ))
+    "mosquitto.acl" = trimspace(templatefile("${path.module}/mosquitto_acl.tpl", {
+      users = var.mosquitto_user_grants
+    }))
   }
 }

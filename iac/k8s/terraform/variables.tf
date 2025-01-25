@@ -1,7 +1,6 @@
 variable "kubeconfig_path" {
   description = "Path to your kubeconfig"
   type        = string
-  default     = "~/.kube/config"
   validation {
     condition     = fileexists(var.kubeconfig_path)
     error_message = "The specified kubeconfig file does not exist."
