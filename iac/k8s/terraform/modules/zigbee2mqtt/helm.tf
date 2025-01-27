@@ -42,7 +42,7 @@ resource "helm_release" "zigbee2mqtt" {
           enabled = true
         }
         advanced = {
-          log_level = "info"
+          log_level = "warning"
         }
       }
       volumeMounts = [
