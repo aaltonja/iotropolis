@@ -25,13 +25,13 @@ resource "helm_release" "hass" {
         annotations = {
           "kubernetes.io/ingress.class"                = "nginx"
           "nginx.ingress.kubernetes.io/rewrite-target" = "/"
-          "nginx.ingress.kubernetes.io/ssl-redirect"   = "true"                  # Enforces HTTPS, this is default value
-          "cert-manager.io/cluster-issuer"             = "${var.cluster_issuer}" # Links to selg-signed issuer TODO use reference via variable
+          "nginx.ingress.kubernetes.io/ssl-redirect"   = "false" # Enforces HTTPS, this is default value
+          "cert-manager.io/cluster-issuer"             = "${var.cluster_issuer}"
         }
         className = "nginx"
         hosts = [
           {
-            host = "homeassistant.local"
+            host = "hass.iotropolis.fi"
             paths = [
               {
                 path     = "/"
@@ -50,8 +50,8 @@ resource "helm_release" "hass" {
         ],
         tls = [
           {
-            hosts      = ["homeassistant.local"]
-            secretName = "hass-tls-cert" # Secret to store the generated TLS certificate
+            hosts      = ["hass.iotropolis.fi"]
+            secretName = "hass-tls-cert"
           }
         ]
       }

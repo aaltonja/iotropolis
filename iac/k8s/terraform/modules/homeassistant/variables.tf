@@ -23,3 +23,18 @@ variable "cluster_issuer" {
   description = "Cluster issuer for the cert-manager"
   type        = string
 }
+
+variable "s3_backup_bucket_base_path" {
+  description = "Base path for the S3 backup bucket"
+  type        = string
+}
+
+variable "s3_backup_bucket_access_key" {
+  description = "Access key for the S3 backup bucket"
+  type        = string
+}
+
+variable "s3_backup_bucket_secret_key" {
+  description = "Secret key for the S3 backup bucket"
+  type        = string
+}
