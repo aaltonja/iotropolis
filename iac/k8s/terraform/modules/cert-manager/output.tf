@@ -1,3 +1,3 @@
 output "cluster_issuer" {
-  value = kubectl_manifest.self_signed_issuer.name
+  value = kubectl_manifest.letsencrypt_dns_issuer.name
 }

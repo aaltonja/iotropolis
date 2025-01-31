@@ -80,3 +80,24 @@ variable "grafana_replicas" {
   type        = number
   default     = 1
 }
+
+variable "s3_backup_bucket_base_path" {
+  description = "Base path for the S3 backup bucket"
+  type        = string
+}
+
+variable "s3_backup_bucket_access_key" {
+  description = "Access key for the S3 backup bucket"
+  type        = string
+}
+
+variable "s3_backup_bucket_secret_key" {
+  description = "Secret key for the S3 backup bucket"
+  type        = string
+}
+
+variable "cloudflare_dns_api_token" {
+  description = "API token for Cloudflare DNS"
+  type        = string
+  sensitive   = true
+}

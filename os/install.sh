@@ -70,6 +70,12 @@ sudo ufw allow 16443/tcp # for k8s (verify from config or using kubectl cluster-
 
 sudo ufw status
 
+# Install Docker from i.e https://docs.docker.com/engine/install/ubuntu/
+# and follow instructions
+
+# Run cloudflared to enable tunneling to the cluster
+docker run -d --restart always cloudflare/cloudflared:2025.1.0 tunnel --no-autoupdate run --token <get-value-from-cloudflare-dashboard>
+
 # Config HA cluster if more than one Pi is used
 
 # *******
