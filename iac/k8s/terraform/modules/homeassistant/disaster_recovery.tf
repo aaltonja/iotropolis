@@ -19,7 +19,7 @@ resource "kubernetes_config_map_v1" "hass_backup_script" {
   }
 
   data = {
-    "backup_export.sh" = file("${path.module}/backup_export.sh")
+    "backup_export.sh" = file("${path.root}/jobs/backup_export.sh")
   }
 }
 
@@ -31,11 +31,11 @@ resource "kubernetes_cron_job_v1" "hass_backup" {
 
   spec {
     concurrency_policy            = "Replace"
-    failed_jobs_history_limit     = 1 # Keep the latest 3 failed jobs
+    failed_jobs_history_limit     = 1
     schedule                      = "0 3 * * *"
     timezone                      = "Etc/UTC"
     starting_deadline_seconds     = 43200 # 12 hours
-    successful_jobs_history_limit = 0     # Keep the latest
+    successful_jobs_history_limit = 0
 
     job_template {
       metadata {}
@@ -62,8 +62,23 @@ resource "kubernetes_cron_job_v1" "hass_backup" {
               }
 
               env {
+                name  = "RELEASE_NAME"
+                value = var.release_name
+              }
+
+              env {
                 name  = "TARGET_POD"
                 value = "${var.release_name}-0"
+              }
+
+              env {
+                name  = "CONTAINER_NAME"
+                value = "home-assistant"
+              }
+
+              env {
+                name  = "BACKUP_SOURCE_DIR"
+                value = "backups"
               }
 
               env {
