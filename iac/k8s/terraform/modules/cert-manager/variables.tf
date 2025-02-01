@@ -9,3 +9,8 @@ variable "release_name" {
   type        = string
   default     = "cert-manager"
 }
+
+variable "cloudflare_dns_api_token" {
+  description = "Cloudflare DNS API token"
+  type        = string
+}

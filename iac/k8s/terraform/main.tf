@@ -8,11 +8,17 @@ provider "helm" {
   }
 }
 
+provider "kubectl" {
+  config_path = var.kubeconfig_path
+}
+
 module "cert-manager" {
   source = "./modules/cert-manager"
 
   namespace    = var.cert_manager_namespace
   release_name = var.cert_manager_release_name
+
+  cloudflare_dns_api_token = var.cloudflare_dns_api_token
 }
 
 module "load-balancer" {
@@ -84,6 +90,10 @@ module "zigbee2mqtt" {
     password   = local.mosquitto_users.z2m.password
   }
 
+  s3_backup_bucket_base_path  = var.s3_backup_bucket_base_path
+  s3_backup_bucket_access_key = var.s3_backup_bucket_access_key
+  s3_backup_bucket_secret_key = var.s3_backup_bucket_secret_key
+
   depends_on = [module.mqtt, module.homeassistant]
 }
 
@@ -99,6 +109,10 @@ module "homeassistant" {
   }
 
   cluster_issuer = module.cert-manager.cluster_issuer
+
+  s3_backup_bucket_base_path  = var.s3_backup_bucket_base_path
+  s3_backup_bucket_access_key = var.s3_backup_bucket_access_key
+  s3_backup_bucket_secret_key = var.s3_backup_bucket_secret_key
 
   depends_on = [module.mqtt, module.ingress-nginx]
 }
