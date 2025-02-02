@@ -10,15 +10,6 @@ variable "release_name" {
   default     = "hass"
 }
 
-variable "mqtt_config" {
-  description = "MQTT server conf"
-  type = object({
-    server   = string
-    user     = string
-    password = string
-  })
-}
-
 variable "cluster_issuer" {
   description = "Cluster issuer for the cert-manager"
   type        = string
@@ -36,5 +27,15 @@ variable "s3_backup_bucket_access_key" {
 
 variable "s3_backup_bucket_secret_key" {
   description = "Secret key for the S3 backup bucket"
+  type        = string
+}
+
+variable "root_domain" {
+  description = "Root domain for the Ingress"
+  type        = string
+}
+
+variable "backup_image_tag" {
+  description = "Tag of the backup image"
   type        = string
 }
