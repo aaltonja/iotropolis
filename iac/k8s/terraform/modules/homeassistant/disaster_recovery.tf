@@ -47,7 +47,7 @@ resource "kubernetes_cron_job_v1" "hass_backup" {
             restart_policy = "OnFailure"
             container {
               name              = "hass-backup"
-              image             = "ghcr.io/aaltonja/iotropolis/cron-jobs:latest"
+              image             = "ghcr.io/aaltonja/iotropolis/cron-jobs:${var.backup_image_tag}"
               image_pull_policy = "IfNotPresent"
               command           = ["/bin/sh", "-c", "/scripts/backup_export.sh"]
 

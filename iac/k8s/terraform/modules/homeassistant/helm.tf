@@ -31,7 +31,7 @@ resource "helm_release" "hass" {
         className = "nginx"
         hosts = [
           {
-            host = "hass.iotropolis.fi"
+            host = "hass.${var.root_domain}"
             paths = [
               {
                 path     = "/"
@@ -50,7 +50,7 @@ resource "helm_release" "hass" {
         ],
         tls = [
           {
-            hosts      = ["hass.iotropolis.fi"]
+            hosts      = ["hass.${var.root_domain}"]
             secretName = "hass-tls-cert"
           }
         ]

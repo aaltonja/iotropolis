@@ -101,3 +101,31 @@ variable "cloudflare_dns_api_token" {
   type        = string
   sensitive   = true
 }
+
+variable "root_domain" {
+  description = "Root domain for the DNS records"
+  type        = string
+}
+
+variable "backup_image_tag" {
+  description = "Tag of the backup image"
+  type        = string
+}
+
+variable "z2m_gui_auth_token" {
+  description = "Auth token for the Zigbee2MQTT GUI"
+  type        = string
+  sensitive   = true
+}
+
+variable "z2m_mqtt_password" {
+  description = "Password for the Zigbee2MQTT"
+  type        = string
+  sensitive   = true
+}
+
+variable "homeassistant_mqtt_password" {
+  description = "Password for the Home Assistant"
+  type        = string
+  sensitive   = true
+}

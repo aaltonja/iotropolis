@@ -16,6 +16,41 @@ resource "helm_release" "zigbee2mqtt" {
       image = {
         tag = "1.42.0" # test downgrading to 1.37.1 if 
       }
+      ingress = {
+        enabled = true
+        annotations = {
+          "kubernetes.io/ingress.class"                = "nginx"
+          "nginx.ingress.kubernetes.io/rewrite-target" = "/"
+          "nginx.ingress.kubernetes.io/ssl-redirect"   = "false" # Enforces HTTPS, this is default value
+          "cert-manager.io/cluster-issuer"             = "${var.cluster_issuer}"
+        }
+        ingressClassName = "nginx"
+        hosts = [
+          {
+            host = "z2m.${var.root_domain}"
+            paths = [
+              {
+                path     = "/"
+                pathType = "Prefix"
+                backend = {
+                  service = {
+                    name = "z2m"
+                    port = {
+                      number = 8080
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        tls = [
+          {
+            hosts      = ["z2m.${var.root_domain}"]
+            secretName = "z2m-tls-cert"
+          }
+        ]
+      }
       service = {
         type = "ClusterIP"
       }
@@ -43,6 +78,9 @@ resource "helm_release" "zigbee2mqtt" {
         }
         advanced = {
           log_level = "warning"
+        }
+        frontend = {
+          auth_token = "${var.gui_auth_token}"
         }
       }
       volumeMounts = [

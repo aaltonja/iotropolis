@@ -90,11 +90,19 @@ module "zigbee2mqtt" {
     password   = local.mosquitto_users.z2m.password
   }
 
+  cluster_issuer = module.cert-manager.cluster_issuer
+
   s3_backup_bucket_base_path  = var.s3_backup_bucket_base_path
   s3_backup_bucket_access_key = var.s3_backup_bucket_access_key
   s3_backup_bucket_secret_key = var.s3_backup_bucket_secret_key
 
-  depends_on = [module.mqtt, module.homeassistant]
+  root_domain = var.root_domain
+
+  gui_auth_token = var.z2m_gui_auth_token
+
+  backup_image_tag = var.backup_image_tag
+
+  depends_on = [module.mqtt, module.ingress-nginx, module.homeassistant]
 }
 
 module "homeassistant" {
@@ -102,17 +110,16 @@ module "homeassistant" {
 
   namespace    = "hass"
   release_name = "hass"
-  mqtt_config = {
-    server   = "${var.mqtt_release_name}.${var.mqtt_namespace}.svc.cluster.local:${var.mqtt_mqtt_port}"
-    user     = local.mosquitto_users.hass.name
-    password = local.mosquitto_users.hass.password
-  }
 
   cluster_issuer = module.cert-manager.cluster_issuer
 
   s3_backup_bucket_base_path  = var.s3_backup_bucket_base_path
   s3_backup_bucket_access_key = var.s3_backup_bucket_access_key
   s3_backup_bucket_secret_key = var.s3_backup_bucket_secret_key
+
+  root_domain = var.root_domain
+
+  backup_image_tag = var.backup_image_tag
 
   depends_on = [module.mqtt, module.ingress-nginx]
 }
