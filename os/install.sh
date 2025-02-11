@@ -70,6 +70,11 @@ sudo ufw allow 16443/tcp # for k8s (verify from config or using kubectl cluster-
 
 sudo ufw status
 
+# I like to use ZSH and oh-my-zsh
+sudo apt install zsh
+zsh --version
+# Install oh-my-zsh https://github.com/ohmyzsh/ohmyzsh
+
 # Install Docker from i.e https://docs.docker.com/engine/install/ubuntu/
 # and follow instructions
 
