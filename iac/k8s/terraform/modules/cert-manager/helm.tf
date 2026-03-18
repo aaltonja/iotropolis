@@ -2,6 +2,7 @@ resource "helm_release" "cert_manager" {
   name       = var.release_name
   chart      = "cert-manager"
   repository = "https://charts.jetstack.io"
+  version    = "v1.20.0"
   namespace  = var.namespace
 
   values = [

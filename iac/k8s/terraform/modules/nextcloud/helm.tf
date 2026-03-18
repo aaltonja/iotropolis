@@ -3,12 +3,12 @@ resource "helm_release" "nextcloud" {
   namespace  = var.namespace
   chart      = "nextcloud"
   repository = "https://nextcloud.github.io/helm/"
-  version    = "6.6.10" # app version 30.0.6 — verify at https://github.com/nextcloud/helm/releases
+  version    = "9.0.3" # app version 33.0.0 — verify at https://github.com/nextcloud/helm/releases
 
   values = [yamlencode({
     image = {
       repository = "nextcloud"
-      tag        = "30.0.6"
+      tag        = "33.0.0"
       pullPolicy = "IfNotPresent"
     }
 
@@ -16,16 +16,21 @@ resource "helm_release" "nextcloud" {
 
     nextcloud = {
       host        = "nextcloud.${var.root_domain}"
-      username    = ""
-      password    = ""
+      username    = var.nextcloud_admin_username
+      password    = var.nextcloud_admin_password
       tableprefix = "oc_"
       datadir     = "/var/www/html/data"
 
-      existingSecret = {
-        enabled     = true
-        secretName  = kubernetes_secret_v1.nextcloud_credentials.metadata.0.name
-        usernameKey = "nextcloud-username"
-        passwordKey = "nextcloud-password"
+      configs = {
+        "proxy.config.php" = <<-EOF
+          <?php
+          $CONFIG = [
+            'trusted_proxies' => ['10.0.0.0/8'],
+            'overwriteprotocol' => 'https',
+            'overwrite.cli.url' => 'https://nextcloud.${var.root_domain}',
+            'forwarded_for_headers' => ['HTTP_X_FORWARDED_FOR'],
+          ];
+          EOF
       }
 
       redis = {
@@ -80,35 +85,22 @@ resource "helm_release" "nextcloud" {
       }
     }
 
+    internalDatabase = {
+      enabled = false # Must be false to use externalDatabase instead of SQLite
+    }
+
     postgresql = {
-      enabled = true
-      image = {
-        repository = "postgres"
-        tag        = "15"
-        pullPolicy = "IfNotPresent"
-      }
-      auth = {
-        username       = "nextcloud"
-        database       = "nextcloud"
-        existingSecret = kubernetes_secret_v1.nextcloud_db_credentials.metadata.0.name
-      }
-      primary = {
-        resources = {
-          requests = {
-            cpu    = "100m"
-            memory = "128Mi"
-          }
-          limits = {
-            cpu    = "500m"
-            memory = "512Mi"
-          }
-        }
-        persistence = {
-          enabled      = true
-          storageClass = "microk8s-hostpath"
-          size         = "5Gi"
-        }
-      }
+      enabled = false # Using externalDatabase instead to avoid Bitnami image dependency
+    }
+
+    externalDatabase = {
+      enabled  = true
+      type     = "postgresql"
+      host     = "nextcloud-db.nextcloud.svc.cluster.local"
+      port     = 5432
+      user     = "nextcloud"
+      database = "nextcloud"
+      password = var.nextcloud_db_password
     }
 
     redis = {
@@ -147,5 +139,7 @@ resource "helm_release" "nextcloud" {
     kubernetes_secret_v1.nextcloud_credentials,
     kubernetes_secret_v1.nextcloud_db_credentials,
     kubernetes_secret_v1.redis_credentials,
+    kubernetes_stateful_set_v1.nextcloud_db,
+    kubernetes_service_v1.nextcloud_db,
   ]
 }

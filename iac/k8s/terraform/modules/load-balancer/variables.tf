@@ -13,5 +13,5 @@ variable "release_name" {
 variable "reserved_ip" {
   description = "Reserved IP address for Metal LB"
   type        = string
-  default     = "192.168.1.129"
+  default     = "192.168.1.251"
 }

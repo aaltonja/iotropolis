@@ -3,7 +3,7 @@ resource "helm_release" "zigbee2mqtt" {
   namespace  = var.namespace
   chart      = "zigbee2mqtt"
   repository = "https://koenkk.github.io/zigbee2mqtt-chart"
-  version    = "2.0.0"
+  version    = "2.9.1"
 
   # Downgrade the image tag to 1.37.1 if getting errors like
   # Error: EROFS: read-only file system, open '/app/data/configuration.yaml'...
@@ -77,6 +77,7 @@ resource "helm_release" "zigbee2mqtt" {
         advanced = {
           log_level = "warning"
         }
+        device_options = {}
         frontend = {
           auth_token = "${var.gui_auth_token}"
         }
