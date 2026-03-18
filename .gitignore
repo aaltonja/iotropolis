@@ -1,2 +1,17 @@
-.terraform/
+# Kubeconfig - contains TLS private key
+iotropolis.yaml
+*.yaml.bak
+
+# Terraform variable files - contain secrets (AWS keys, API tokens, passwords)
 *.tfvars
+!*.tfvars.example
+
+# Terraform state and local working files
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+.terraform.lock.hcl
+
+# OS
+.DS_Store

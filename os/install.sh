@@ -50,7 +50,7 @@ microk8s status --wait-ready
 
 echo 'alias kubectl="microk8s kubectl"' >> ~/.bash_aliases
 
-source ~./bashrc
+source ~/.bashrc
 
 kubectl get nodes
 
