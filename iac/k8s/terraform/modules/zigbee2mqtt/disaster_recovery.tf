@@ -46,7 +46,7 @@ resource "kubernetes_cron_job_v1" "z2m_backup" {
           spec {
             restart_policy = "OnFailure"
             container {
-              name              = "hass-backup"
+              name              = "z2m-backup"
               image             = "ghcr.io/aaltonja/iotropolis/cron-jobs:${var.backup_image_tag}"
               image_pull_policy = "IfNotPresent"
               command           = ["/bin/sh", "-c", "/scripts/backup_export.sh"]

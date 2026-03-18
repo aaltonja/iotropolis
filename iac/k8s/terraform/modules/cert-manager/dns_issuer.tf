@@ -8,7 +8,7 @@ resource "kubectl_manifest" "letsencrypt_dns_issuer" {
     },
     spec = {
       acme = {
-        email  = "jani.aaltonen@outlook.com"
+        email  = var.acme_email
         server = "https://acme-v02.api.letsencrypt.org/directory"
         privateKeySecretRef = {
           name = "letsencrypt-dns-key"

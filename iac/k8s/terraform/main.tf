@@ -19,6 +19,7 @@ module "cert-manager" {
   release_name = var.cert_manager_release_name
 
   cloudflare_dns_api_token = var.cloudflare_dns_api_token
+  acme_email               = var.acme_email
 }
 
 module "load-balancer" {
@@ -123,6 +124,26 @@ module "homeassistant" {
 
   depends_on = [module.mqtt, module.ingress-nginx]
 }
+
+//module "nextcloud" {
+//  source = "./modules/nextcloud"
+//
+//  cluster_issuer = module.cert-manager.cluster_issuer
+//
+//  s3_backup_bucket_base_path  = var.s3_backup_bucket_base_path
+//  s3_backup_bucket_access_key = var.s3_backup_bucket_access_key
+//  s3_backup_bucket_secret_key = var.s3_backup_bucket_secret_key
+//
+//  root_domain = var.root_domain
+//
+//  nextcloud_admin_password = var.nextcloud_admin_password
+//  nextcloud_db_password    = var.nextcloud_db_password
+//  redis_password           = var.nextcloud_redis_password
+//
+//  backup_image_tag = var.backup_image_tag
+//
+//  depends_on = [module.ingress-nginx, module.cert-manager]
+//}
 
 #module "grafana" {
 #  source = "./modules/grafana"

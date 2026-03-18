@@ -102,6 +102,11 @@ variable "cloudflare_dns_api_token" {
   sensitive   = true
 }
 
+variable "acme_email" {
+  description = "Email address for Let's Encrypt ACME registration"
+  type        = string
+}
+
 variable "root_domain" {
   description = "Root domain for the DNS records"
   type        = string
@@ -126,6 +131,24 @@ variable "z2m_mqtt_password" {
 
 variable "homeassistant_mqtt_password" {
   description = "Password for the Home Assistant"
+  type        = string
+  sensitive   = true
+}
+
+variable "nextcloud_admin_password" {
+  description = "Nextcloud admin password"
+  type        = string
+  sensitive   = true
+}
+
+variable "nextcloud_db_password" {
+  description = "PostgreSQL password for Nextcloud"
+  type        = string
+  sensitive   = true
+}
+
+variable "nextcloud_redis_password" {
+  description = "Redis password for Nextcloud caching"
   type        = string
   sensitive   = true
 }

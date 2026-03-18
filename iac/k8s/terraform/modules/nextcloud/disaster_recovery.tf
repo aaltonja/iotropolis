@@ -1,0 +1,120 @@
+resource "kubernetes_secret" "nextcloud_backup_secrets" {
+  metadata {
+    name      = "nextcloud-backup-secrets"
+    namespace = var.namespace
+  }
+
+  data = {
+    AWS_ACCESS_KEY_ID     = var.s3_backup_bucket_access_key
+    AWS_SECRET_ACCESS_KEY = var.s3_backup_bucket_secret_key
+  }
+
+  type = "Opaque"
+}
+
+resource "kubernetes_config_map_v1" "nextcloud_backup_script" {
+  metadata {
+    name      = "nextcloud-backup-script"
+    namespace = var.namespace
+  }
+
+  data = {
+    "backup_export.sh" = file("${path.root}/jobs/backup_export.sh")
+  }
+}
+
+resource "kubernetes_cron_job_v1" "nextcloud_backup" {
+  metadata {
+    name      = "nextcloud-backup"
+    namespace = var.namespace
+  }
+
+  spec {
+    concurrency_policy            = "Replace"
+    failed_jobs_history_limit     = 1
+    schedule                      = "0 4 * * *" # 04:00 UTC, offset from hass (03:00) to avoid overlapping S3 uploads
+    timezone                      = "Etc/UTC"
+    starting_deadline_seconds     = 43200 # 12 hours
+    successful_jobs_history_limit = 0
+
+    job_template {
+      metadata {}
+      spec {
+        backoff_limit = 3
+        template {
+          metadata {}
+          spec {
+            restart_policy = "OnFailure"
+            container {
+              name              = "nextcloud-backup"
+              image             = "ghcr.io/aaltonja/iotropolis/cron-jobs:${var.backup_image_tag}"
+              image_pull_policy = "IfNotPresent"
+              command           = ["/bin/sh", "-c", "/scripts/backup_export.sh"]
+
+              volume_mount {
+                name       = "backup-export-script"
+                mount_path = "/scripts"
+              }
+
+              env {
+                name  = "NAMESPACE"
+                value = var.namespace
+              }
+
+              env {
+                name  = "RELEASE_NAME"
+                value = var.release_name
+              }
+
+              # NOTE: Nextcloud uses a Deployment, so the pod name is not predictable.
+              # Use: kubectl get pods -n nextcloud -l app.kubernetes.io/name=nextcloud -o jsonpath='{.items[0].metadata.name}'
+              # to find the current pod name if running the backup manually.
+              env {
+                name  = "TARGET_POD"
+                value = "${var.release_name}-0"
+              }
+
+              env {
+                name  = "BACKUP_SOURCE_DIR"
+                value = "/var/www/html/data"
+              }
+
+              env {
+                name  = "S3_BUCKET_BASE_PATH"
+                value = "${var.s3_backup_bucket_base_path}/${var.namespace}"
+              }
+
+              env {
+                name = "AWS_ACCESS_KEY_ID"
+                value_from {
+                  secret_key_ref {
+                    name = kubernetes_secret.nextcloud_backup_secrets.metadata.0.name
+                    key  = "AWS_ACCESS_KEY_ID"
+                  }
+                }
+              }
+
+              env {
+                name = "AWS_SECRET_ACCESS_KEY"
+                value_from {
+                  secret_key_ref {
+                    name = kubernetes_secret.nextcloud_backup_secrets.metadata.0.name
+                    key  = "AWS_SECRET_ACCESS_KEY"
+                  }
+                }
+              }
+            }
+
+            volume {
+              name = "backup-export-script"
+              config_map {
+                name         = kubernetes_config_map_v1.nextcloud_backup_script.metadata.0.name
+                default_mode = "0744"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
