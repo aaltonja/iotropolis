@@ -73,7 +73,7 @@ resource "kubernetes_cron_job_v1" "z2m_backup" {
 
               env {
                 name  = "AWS_STORAGE_CLASS"
-                value = "DEEP_ARCHIVE"
+                value = "STANDARD"
               }
 
               env {

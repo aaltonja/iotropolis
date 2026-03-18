@@ -58,7 +58,12 @@ trap cleanup EXIT
 echo "Dumping PostgreSQL database '${DB_NAME}' from pod ${DB_POD}..."
 kubectl exec -n "${NAMESPACE}" "${DB_POD}" -- pg_dump -U "${DB_USER}" "${DB_NAME}" | gzip > "${BACKUP_FILE_PATH}"
 
-echo "Uploading to S3 with DEEP_ARCHIVE storage class..."
-aws s3 cp "${BACKUP_FILE_PATH}" "s3://${S3_BUCKET_BASE_PATH}/${BACKUP_FILE}" --region "${AWS_REGION}" --storage-class DEEP_ARCHIVE
+echo "Uploading to S3 with Standard storage class..."
+aws s3 cp "${BACKUP_FILE_PATH}" "s3://${S3_BUCKET_BASE_PATH}/${BACKUP_FILE}" --region "${AWS_REGION}" --storage-class STANDARD
+
+echo "Removing previous DB backups from s3://${S3_BUCKET_BASE_PATH}/..."
+aws s3 ls "s3://${S3_BUCKET_BASE_PATH}/" --region "${AWS_REGION}" | awk '{print $4}' | grep -v "^${BACKUP_FILE}$" | while read old; do
+  aws s3 rm "s3://${S3_BUCKET_BASE_PATH}/${old}" --region "${AWS_REGION}"
+done
 
 echo "PostgreSQL backup complete: ${BACKUP_FILE}"

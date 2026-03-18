@@ -96,4 +96,9 @@ fi
 echo "Uploading the backup to S3..."
 aws s3 cp "$BACKUP_FILE_PATH" "s3://${S3_BUCKET_BASE_PATH}/${BACKUP_FILE}" --region "${AWS_REGION}" --storage-class "${AWS_STORAGE_CLASS}"
 
+echo "Removing previous backups from s3://${S3_BUCKET_BASE_PATH}/..."
+aws s3 ls "s3://${S3_BUCKET_BASE_PATH}/" --region "${AWS_REGION}" | awk '{print $4}' | grep -v "^${BACKUP_FILE}$" | while read old; do
+  aws s3 rm "s3://${S3_BUCKET_BASE_PATH}/${old}" --region "${AWS_REGION}"
+done
+
 echo "Backup ${BACKUP_FILE} has been successfully uploaded to S3"
