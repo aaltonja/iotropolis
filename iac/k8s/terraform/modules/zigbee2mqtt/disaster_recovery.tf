@@ -30,6 +30,7 @@ resource "kubernetes_cron_job_v1" "z2m_backup" {
   }
 
   spec {
+    suspend                       = true
     concurrency_policy            = "Replace"
     failed_jobs_history_limit     = 1
     schedule                      = "0 3 * * *"

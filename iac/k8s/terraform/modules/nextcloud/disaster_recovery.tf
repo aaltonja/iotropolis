@@ -30,6 +30,7 @@ resource "kubernetes_cron_job_v1" "nextcloud_backup" {
   }
 
   spec {
+    suspend                       = true
     concurrency_policy            = "Replace"
     failed_jobs_history_limit     = 1
     schedule                      = "0 4 * * *" # 04:00 UTC, offset from hass (03:00) to avoid overlapping S3 uploads
