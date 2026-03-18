@@ -72,6 +72,11 @@ resource "kubernetes_cron_job_v1" "hass_backup" {
               }
 
               env {
+                name  = "AWS_STORAGE_CLASS"
+                value = "DEEP_ARCHIVE"
+              }
+
+              env {
                 name  = "CONTAINER_NAME"
                 value = "home-assistant"
               }

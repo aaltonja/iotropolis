@@ -70,8 +70,13 @@ resource "kubernetes_cron_job_v1" "nextcloud_backup" {
               # Use: kubectl get pods -n nextcloud -l app.kubernetes.io/name=nextcloud -o jsonpath='{.items[0].metadata.name}'
               # to find the current pod name if running the backup manually.
               env {
-                name  = "TARGET_POD"
-                value = "${var.release_name}-0"
+                name  = "POD_LABEL_SELECTOR"
+                value = "app.kubernetes.io/name=nextcloud"
+              }
+
+              env {
+                name  = "AWS_STORAGE_CLASS"
+                value = "DEEP_ARCHIVE"
               }
 
               env {
@@ -109,6 +114,95 @@ resource "kubernetes_cron_job_v1" "nextcloud_backup" {
               name = "backup-export-script"
               config_map {
                 name         = kubernetes_config_map_v1.nextcloud_backup_script.metadata.0.name
+                default_mode = "0744"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+resource "kubernetes_config_map_v1" "nextcloud_db_backup_script" {
+  metadata {
+    name      = "nextcloud-db-backup-script"
+    namespace = var.namespace
+  }
+
+  data = {
+    "postgres_backup.sh" = file("${path.root}/jobs/postgres_backup.sh")
+  }
+}
+
+resource "kubernetes_cron_job_v1" "nextcloud_db_backup" {
+  metadata {
+    name      = "nextcloud-db-backup"
+    namespace = var.namespace
+  }
+
+  spec {
+    concurrency_policy            = "Replace"
+    failed_jobs_history_limit     = 1
+    schedule                      = "30 3 * * *" # 03:30 UTC — before nextcloud data backup (04:00)
+    timezone                      = "Etc/UTC"
+    starting_deadline_seconds     = 43200
+    successful_jobs_history_limit = 0
+
+    job_template {
+      metadata {}
+      spec {
+        backoff_limit = 3
+        template {
+          metadata {}
+          spec {
+            restart_policy = "OnFailure"
+            container {
+              name              = "nextcloud-db-backup"
+              image             = "ghcr.io/aaltonja/iotropolis/cron-jobs:${var.backup_image_tag}"
+              image_pull_policy = "IfNotPresent"
+              command           = ["/bin/sh", "-c", "/scripts/postgres_backup.sh"]
+
+              volume_mount {
+                name       = "postgres-backup-script"
+                mount_path = "/scripts"
+              }
+
+              env {
+                name  = "NAMESPACE"
+                value = var.namespace
+              }
+
+              env {
+                name  = "S3_BUCKET_BASE_PATH"
+                value = "${var.s3_backup_bucket_base_path}/${var.namespace}"
+              }
+
+              env {
+                name = "AWS_ACCESS_KEY_ID"
+                value_from {
+                  secret_key_ref {
+                    name = kubernetes_secret.nextcloud_backup_secrets.metadata.0.name
+                    key  = "AWS_ACCESS_KEY_ID"
+                  }
+                }
+              }
+
+              env {
+                name = "AWS_SECRET_ACCESS_KEY"
+                value_from {
+                  secret_key_ref {
+                    name = kubernetes_secret.nextcloud_backup_secrets.metadata.0.name
+                    key  = "AWS_SECRET_ACCESS_KEY"
+                  }
+                }
+              }
+            }
+
+            volume {
+              name = "postgres-backup-script"
+              config_map {
+                name         = kubernetes_config_map_v1.nextcloud_db_backup_script.metadata.0.name
                 default_mode = "0744"
               }
             }

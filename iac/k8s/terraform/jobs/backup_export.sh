@@ -5,8 +5,10 @@ set -e
 # Variables
 NAMESPACE=${NAMESPACE}
 RELEASE_NAME=${RELEASE_NAME}
-TARGET_POD=${TARGET_POD}
+TARGET_POD=${TARGET_POD:-""}
+POD_LABEL_SELECTOR=${POD_LABEL_SELECTOR:-""}
 CONTAINER_NAME=${CONTAINER_NAME:-""}
+AWS_STORAGE_CLASS=${AWS_STORAGE_CLASS:-"STANDARD"}
 S3_BUCKET_BASE_PATH=${S3_BUCKET_BASE_PATH}
 AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
 AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
@@ -46,6 +48,20 @@ if [ -z "$BACKUP_SOURCE_DIR" ]; then
   exit 1
 fi
 
+# Discover pod dynamically via label selector if TARGET_POD not set directly
+if [ -n "$POD_LABEL_SELECTOR" ]; then
+  echo "Discovering pod using label selector: $POD_LABEL_SELECTOR"
+  TARGET_POD=$(kubectl get pods -n "$NAMESPACE" -l "$POD_LABEL_SELECTOR" -o jsonpath='{.items[0].metadata.name}')
+  if [ -z "$TARGET_POD" ]; then
+    echo "ERROR: No pod found with label selector $POD_LABEL_SELECTOR in namespace $NAMESPACE"
+    exit 1
+  fi
+  echo "Found pod: $TARGET_POD"
+elif [ -z "$TARGET_POD" ]; then
+  echo "ERROR: Either TARGET_POD or POD_LABEL_SELECTOR must be set"
+  exit 1
+fi
+
 # Create timestamp for backup file
 timezone_offset=$(date +%z)
 timestamp=$(date +%Y-%m-%dT%H:%M:%S)
@@ -78,6 +94,6 @@ fi
 
 # Upload the backup to S3
 echo "Uploading the backup to S3..."
-aws s3 cp "$BACKUP_FILE_PATH" "s3://${S3_BUCKET_BASE_PATH}/${BACKUP_FILE}" --region "${AWS_REGION}"
+aws s3 cp "$BACKUP_FILE_PATH" "s3://${S3_BUCKET_BASE_PATH}/${BACKUP_FILE}" --region "${AWS_REGION}" --storage-class "${AWS_STORAGE_CLASS}"
 
 echo "Backup ${BACKUP_FILE} has been successfully uploaded to S3"
