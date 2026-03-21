@@ -75,10 +75,10 @@ variable "mqtt_mqtt_port" {
 
 }
 
-variable "grafana_replicas" {
-  description = "Number of replicas for Grafana deployment"
-  type        = number
-  default     = 1
+variable "grafana_admin_password" {
+  description = "Grafana admin panel password"
+  type        = string
+  sensitive   = true
 }
 
 variable "s3_backup_bucket_base_path" {

@@ -145,9 +145,35 @@ module "nextcloud" {
   depends_on = [module.ingress-nginx, module.cert-manager]
 }
 
-#module "grafana" {
-#  source = "./modules/grafana"
-#
-#  namespace = kubernetes_namespace.monitoring.metadata.0.name
-#  replicas  = var.grafana_replicas
-#}
+module "prometheus" {
+  source = "./modules/prometheus"
+
+  depends_on = [module.cert-manager]
+}
+
+module "loki" {
+  source = "./modules/loki"
+
+  depends_on = [module.cert-manager]
+}
+
+module "grafana" {
+  source = "./modules/grafana"
+
+  admin_password = var.grafana_admin_password
+  prometheus_url = module.prometheus.server_url
+  loki_url       = module.loki.loki_url
+  root_domain    = var.root_domain
+  cluster_issuer = module.cert-manager.cluster_issuer
+
+  depends_on = [module.prometheus, module.loki, module.ingress-nginx]
+}
+
+module "uptime-kuma" {
+  source = "./modules/uptime-kuma"
+
+  root_domain    = var.root_domain
+  cluster_issuer = module.cert-manager.cluster_issuer
+
+  depends_on = [module.ingress-nginx, module.cert-manager]
+}

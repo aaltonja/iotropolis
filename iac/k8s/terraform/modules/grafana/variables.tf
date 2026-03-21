@@ -4,14 +4,34 @@ variable "namespace" {
   default     = "grafana"
 }
 
-variable "replicas" {
-  description = "Number of replicas for Grafana deployment"
-  type        = number
-  default     = 1
-}
-
 variable "release_name" {
   description = "Name of the Grafana release"
   type        = string
   default     = "grafana"
+}
+
+variable "admin_password" {
+  description = "Grafana admin panel password"
+  type        = string
+  sensitive   = true
+}
+
+variable "prometheus_url" {
+  description = "Internal URL of the Prometheus server (from prometheus module output)"
+  type        = string
+}
+
+variable "loki_url" {
+  description = "Internal URL of the Loki server (from loki module output)"
+  type        = string
+}
+
+variable "root_domain" {
+  description = "Root domain for the Ingress (e.g. iotropolis.fi)"
+  type        = string
+}
+
+variable "cluster_issuer" {
+  description = "Cluster issuer name for cert-manager TLS"
+  type        = string
 }
