@@ -26,6 +26,20 @@ resource "helm_release" "grafana" {
       size             = "1Gi"
     }
 
+    # microk8s-hostpath volumes are owned by root — the chown init container
+    # fails without elevated privileges. Disable it and use fsGroup instead,
+    # which lets Kubernetes handle volume ownership at mount time.
+    initChownData = {
+      enabled = false
+    }
+
+    securityContext = {
+      runAsUser    = 472
+      runAsGroup   = 472
+      fsGroup      = 472
+      fsGroupChangePolicy = "OnRootMismatch"
+    }
+
     # Auto-configure Prometheus and Loki datasources on startup.
     # Fixed UIDs are required so alert rules can reference them deterministically.
     datasources = {
@@ -84,6 +98,11 @@ resource "helm_release" "grafana" {
         kubernetes-cluster = {
           gnetId     = 6417
           revision   = 1
+          datasource = "Prometheus"
+        }
+        blackbox-exporter = {
+          gnetId     = 7587
+          revision   = 3
           datasource = "Prometheus"
         }
       }

@@ -98,6 +98,32 @@ resource "helm_release" "prometheus" {
     }
 
     # -------------------------------------------------------------------------
+    # Blackbox-exporter scrape config
+    # -------------------------------------------------------------------------
+    extraScrapeConfigs = length(var.blackbox_targets) > 0 ? yamlencode([
+      {
+        job_name        = "blackbox-http"
+        metrics_path    = "/probe"
+        params          = { module = ["http_2xx"] }
+        static_configs  = [{ targets = var.blackbox_targets }]
+        relabel_configs = [
+          {
+            source_labels = ["__address__"]
+            target_label  = "__param_target"
+          },
+          {
+            source_labels = ["__param_target"]
+            target_label  = "instance"
+          },
+          {
+            target_label = "__address__"
+            replacement  = replace(var.blackbox_service_url, "http://", "")
+          }
+        ]
+      }
+    ]) : ""
+
+    # -------------------------------------------------------------------------
     # Alert rules
     # -------------------------------------------------------------------------
     serverFiles = {
@@ -181,6 +207,47 @@ resource "helm_release" "prometheus" {
                 annotations = {
                   summary     = "Node disk pressure: {{ $labels.node }}"
                   description = "Kubernetes node is reporting DiskPressure — pod scheduling will be blocked"
+                }
+              },
+            ]
+          },
+          {
+            name = "endpoints"
+            rules = [
+              {
+                alert = "EndpointDown"
+                expr  = "probe_success == 0"
+                for   = "2m"
+                labels = {
+                  severity = "critical"
+                }
+                annotations = {
+                  summary     = "Endpoint down: {{ $labels.instance }}"
+                  description = "{{ $labels.instance }} has been unreachable for more than 2 minutes"
+                }
+              },
+              {
+                alert = "SlowEndpointResponse"
+                expr  = "probe_duration_seconds > 3"
+                for   = "5m"
+                labels = {
+                  severity = "warning"
+                }
+                annotations = {
+                  summary     = "Slow response: {{ $labels.instance }}"
+                  description = "{{ $labels.instance }} is taking more than 3 seconds to respond"
+                }
+              },
+              {
+                alert = "SSLCertExpiringSoon"
+                expr  = "probe_ssl_earliest_cert_expiry - time() < 86400 * 14"
+                for   = "0m"
+                labels = {
+                  severity = "warning"
+                }
+                annotations = {
+                  summary     = "SSL cert expiring soon: {{ $labels.instance }}"
+                  description = "SSL certificate for {{ $labels.instance }} expires in less than 14 days"
                 }
               },
             ]

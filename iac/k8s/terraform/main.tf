@@ -12,6 +12,17 @@ provider "kubectl" {
   config_path = var.kubeconfig_path
 }
 
+locals {
+  # Endpoints probed by blackbox-exporter and alerted on by Prometheus.
+  # Add or remove URLs here as services are deployed or retired.
+  monitored_endpoints = [
+    "https://hass.${var.root_domain}",
+    "https://nextcloud.${var.root_domain}",
+    "https://z2m.${var.root_domain}",
+    "https://monitoring.${var.root_domain}",
+  ]
+}
+
 module "cert-manager" {
   source = "./modules/cert-manager"
 
@@ -145,8 +156,19 @@ module "nextcloud" {
   depends_on = [module.ingress-nginx, module.cert-manager]
 }
 
+module "blackbox-exporter" {
+  source = "./modules/blackbox-exporter"
+
+  targets = local.monitored_endpoints
+
+  depends_on = [module.prometheus]
+}
+
 module "prometheus" {
   source = "./modules/prometheus"
+
+  blackbox_targets     = local.monitored_endpoints
+  blackbox_service_url = "http://blackbox-exporter.monitoring.svc.cluster.local:9115"
 
   depends_on = [module.cert-manager]
 }
@@ -167,13 +189,4 @@ module "grafana" {
   cluster_issuer = module.cert-manager.cluster_issuer
 
   depends_on = [module.prometheus, module.loki, module.ingress-nginx]
-}
-
-module "uptime-kuma" {
-  source = "./modules/uptime-kuma"
-
-  root_domain    = var.root_domain
-  cluster_issuer = module.cert-manager.cluster_issuer
-
-  depends_on = [module.ingress-nginx, module.cert-manager]
 }

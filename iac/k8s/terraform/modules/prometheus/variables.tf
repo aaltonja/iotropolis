@@ -21,3 +21,15 @@ variable "storage_size" {
   type        = string
   default     = "5Gi"
 }
+
+variable "blackbox_targets" {
+  description = "HTTP(S) endpoints for blackbox-exporter to probe"
+  type        = list(string)
+  default     = []
+}
+
+variable "blackbox_service_url" {
+  description = "Internal URL of the blackbox-exporter service"
+  type        = string
+  default     = ""
+}
