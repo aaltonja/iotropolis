@@ -140,8 +140,8 @@ resource "helm_release" "prometheus" {
                   severity = "warning"
                 }
                 annotations = {
-                  summary     = "High disk usage on {{ $labels.instance }}"
-                  description = "Root filesystem has less than 20% free ({{ $value | humanizePercentage }} free)"
+                  summary     = "Low disk space on {{ $labels.instance }}"
+                  description = "Root filesystem is {{ $value | humanizePercentage }} free (threshold: 20%)"
                 }
               },
               {
@@ -153,7 +153,7 @@ resource "helm_release" "prometheus" {
                 }
                 annotations = {
                   summary     = "High memory usage on {{ $labels.instance }}"
-                  description = "Memory usage above 85% for over 10 minutes"
+                  description = "Memory usage is at {{ $value | humanizePercentage }} and has been above 85% for over 10 minutes"
                 }
               },
               {
@@ -165,7 +165,7 @@ resource "helm_release" "prometheus" {
                 }
                 annotations = {
                   summary     = "High CPU load on {{ $labels.instance }}"
-                  description = "CPU idle below 10% for 15 minutes"
+                  description = "CPU is only {{ $value | humanizePercentage }} idle — system has been under heavy load for 15 minutes (threshold: 10% idle)"
                 }
               },
             ]
@@ -181,8 +181,8 @@ resource "helm_release" "prometheus" {
                   severity = "critical"
                 }
                 annotations = {
-                  summary     = "Pod crash looping: {{ $labels.namespace }}/{{ $labels.pod }}"
-                  description = "Pod {{ $labels.namespace }}/{{ $labels.pod }} has been restarting frequently"
+                  summary     = "Pod is crash looping: {{ $labels.namespace }}/{{ $labels.pod }}"
+                  description = "Container {{ $labels.container }} restarted {{ $value | humanize }} times in the last 5 minutes"
                 }
               },
               {
@@ -193,8 +193,8 @@ resource "helm_release" "prometheus" {
                   severity = "warning"
                 }
                 annotations = {
-                  summary     = "Pod in failed state: {{ $labels.namespace }}/{{ $labels.pod }}"
-                  description = "Pod {{ $labels.namespace }}/{{ $labels.pod }} is in {{ $labels.phase }} phase"
+                  summary     = "Pod stuck in {{ $labels.phase }}: {{ $labels.namespace }}/{{ $labels.pod }}"
+                  description = "{{ $labels.pod }} has been in {{ $labels.phase }} phase for over 5 minutes and is not recovering"
                 }
               },
               {
@@ -205,8 +205,8 @@ resource "helm_release" "prometheus" {
                   severity = "critical"
                 }
                 annotations = {
-                  summary     = "Node disk pressure: {{ $labels.node }}"
-                  description = "Kubernetes node is reporting DiskPressure — pod scheduling will be blocked"
+                  summary     = "Node {{ $labels.node }} has disk pressure"
+                  description = "The node is reporting DiskPressure — it is running low on disk space and new pods may fail to schedule"
                 }
               },
             ]
@@ -222,8 +222,8 @@ resource "helm_release" "prometheus" {
                   severity = "critical"
                 }
                 annotations = {
-                  summary     = "Endpoint down: {{ $labels.instance }}"
-                  description = "{{ $labels.instance }} has been unreachable for more than 2 minutes"
+                  summary     = "Endpoint is down: {{ $labels.instance }}"
+                  description = "{{ $labels.instance }} has been failing health checks for over 2 minutes"
                 }
               },
               {
@@ -234,8 +234,8 @@ resource "helm_release" "prometheus" {
                   severity = "warning"
                 }
                 annotations = {
-                  summary     = "Slow response: {{ $labels.instance }}"
-                  description = "{{ $labels.instance }} is taking more than 3 seconds to respond"
+                  summary     = "Slow response from {{ $labels.instance }}"
+                  description = "Response time is {{ $value | humanizeDuration }} (threshold: 3s) — endpoint has been slow for 5 minutes"
                 }
               },
               {
@@ -246,8 +246,8 @@ resource "helm_release" "prometheus" {
                   severity = "warning"
                 }
                 annotations = {
-                  summary     = "SSL cert expiring soon: {{ $labels.instance }}"
-                  description = "SSL certificate for {{ $labels.instance }} expires in less than 14 days"
+                  summary     = "SSL certificate expiring soon: {{ $labels.instance }}"
+                  description = "Certificate for {{ $labels.instance }} expires in {{ $value | humanizeDuration }} — renew before it causes an outage"
                 }
               },
             ]

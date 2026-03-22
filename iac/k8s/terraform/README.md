@@ -7,7 +7,7 @@ Deploys the full homelab stack onto a single-node MicroK8s cluster.
 - MicroK8s running with `dns`, `storage`, `metallb` add-ons enabled
 - `kubectl` and `helm` installed locally
 - A valid kubeconfig at `~/repos/omat/iotropolis/iotropolis.yaml`
-- Terraform >= 1.5
+- Terraform >= 1.10
 
 ## Usage
 
@@ -49,7 +49,7 @@ Alerts fire from two sources:
 - **Prometheus** — infrastructure/endpoint alerts (disk, memory, CPU, pod crashes, SSL expiry)
 - **Grafana** — log-based alerts (error/exception/fatal log lines via Loki)
 
-All alerts are routed to Telegram via a provisioned Grafana contact point.
+All alerts are routed to Telegram via a provisioned Grafana contact point with a custom HTML message template. Each notification includes a severity icon, summary, relevant labels (namespace/pod/node/instance), the current metric value, and a direct link to Grafana's alert list using the Cloudflare tunnel URL (`https://monitoring.<root_domain>`).
 
 ### First-time setup
 
@@ -99,4 +99,4 @@ All alerts are routed to Telegram via a provisioned Grafana contact point.
 | `zigbee2mqtt` | `z2m` | Zigbee coordinator bridge |
 | `homeassistant` | `hass` | Home Assistant |
 | `nextcloud` | `nextcloud` | Nextcloud + PostgreSQL + Redis |
-| `uptime-kuma` | `uptime-kuma` | Uptime monitoring |
+| `uptime-kuma` | `uptime-kuma` | Uptime monitoring _(module exists but not yet wired into main.tf)_ |

@@ -1,3 +1,58 @@
+# ---------------------------------------------------------------------------
+# Inline Telegram notification template for the contact point message field.
+# Uses HTML formatting (matching parse_mode = "HTML" on the contact point).
+#
+# Helm's `tpl` function processes ALL alerting values as Go templates, and
+# `yamlencode` encodes " as \" in YAML double-quoted strings — making the
+# {{ "{{" }} escaping approach fail inside tpl actions.
+#
+# Fix: use Go raw string literals (backticks) inside template actions.
+# Backticks are not special in YAML double-quoted strings, so they survive
+# yamlencode intact:
+#   {{ `{{` }}  →  tpl outputs {{  →  Grafana sees {{
+#   {{ `}}` }}  →  tpl outputs }}  →  Grafana sees }}
+# String comparisons also use backtick literals (`resolved`, `critical`)
+# for the same reason — no " to escape.
+#
+# The template is written inline in the message field (no define block and
+# no templates.yaml needed).
+# ---------------------------------------------------------------------------
+locals {
+  telegram_message = <<-EOT
+    {{ `{{` }}- if eq .Status `resolved` -{{ `}}` }}
+    ✅ <b>RESOLVED: {{ `{{` }} .CommonLabels.alertname {{ `}}` }}</b>
+    {{ `{{` }}- else if eq .CommonLabels.severity `critical` -{{ `}}` }}
+    🚨 <b>CRITICAL: {{ `{{` }} .CommonLabels.alertname {{ `}}` }}</b>
+    {{ `{{` }}- else -{{ `}}` }}
+    ⚠️ <b>WARNING: {{ `{{` }} .CommonLabels.alertname {{ `}}` }}</b>
+    {{ `{{` }}- end }}
+    {{ `{{` }} range .Alerts -{{ `}}` }}
+    {{ `{{` }}- if .Annotations.summary }}
+    📌 {{ `{{` }} .Annotations.summary {{ `}}` }}
+    {{ `{{` }} end -{{ `}}` }}
+    {{ `{{` }}- if .Annotations.description }}
+    ℹ️ {{ `{{` }} .Annotations.description {{ `}}` }}
+    {{ `{{` }} end -{{ `}}` }}
+    {{ `{{` }}- if .Labels.namespace }}
+    📦 Namespace: <code>{{ `{{` }} .Labels.namespace {{ `}}` }}</code>
+    {{ `{{` }} end -{{ `}}` }}
+    {{ `{{` }}- if .Labels.pod }}
+    🐳 Pod: <code>{{ `{{` }} .Labels.pod {{ `}}` }}</code>
+    {{ `{{` }} end -{{ `}}` }}
+    {{ `{{` }}- if .Labels.node }}
+    🖥 Node: <code>{{ `{{` }} .Labels.node {{ `}}` }}</code>
+    {{ `{{` }} end -{{ `}}` }}
+    {{ `{{` }}- if .Labels.instance }}
+    🔗 Target: <code>{{ `{{` }} .Labels.instance {{ `}}` }}</code>
+    {{ `{{` }} end -{{ `}}` }}
+    {{ `{{` }}- if .ValueString }}
+    📊 {{ `{{` }} .ValueString {{ `}}` }}
+    {{ `{{` }} end -{{ `}}` }}
+    {{ `{{` }}- end -{{ `}}` }}
+    <a href='{{ `{{` }} .ExternalURL {{ `}}` }}/alerting/list'>▶ View in Grafana</a>
+    EOT
+}
+
 resource "helm_release" "grafana" {
   name             = var.release_name
   namespace        = kubernetes_namespace.grafana.metadata[0].name
@@ -146,6 +201,7 @@ resource "helm_release" "grafana" {
                   bottoken   = var.telegram_bot_token
                   chatid     = var.telegram_chat_id
                   parse_mode = "HTML"
+                  message    = local.telegram_message
                 }
                 disableResolveMessage = false
               }
@@ -201,8 +257,8 @@ resource "helm_release" "grafana" {
                   severity = "warning"
                 }
                 annotations = {
-                  summary     = "Pod Error Logs"
-                  description = "More than 5 error/exception log lines detected in the last 5 minutes"
+                  summary     = "Error logs in {{ \"{{\" }} $labels.namespace {{ \"}}\" }}/{{ \"{{\" }} $labels.pod {{ \"}}\" }}"
+                  description = "{{ \"{{\" }} $values.B {{ \"}}\" }} error or exception log lines in the last 5 minutes (threshold: 5)"
                 }
                 data = [
                   {
@@ -257,8 +313,8 @@ resource "helm_release" "grafana" {
                   severity = "critical"
                 }
                 annotations = {
-                  summary     = "Pod Fatal/Panic Logs"
-                  description = "A fatal or panic log line was detected - pod may be crashing"
+                  summary     = "Fatal/panic logs in {{ \"{{\" }} $labels.namespace {{ \"}}\" }}/{{ \"{{\" }} $labels.pod {{ \"}}\" }}"
+                  description = "A fatal or panic log line was detected — {{ \"{{\" }} $labels.pod {{ \"}}\" }} may be crashing"
                 }
                 data = [
                   {
@@ -308,6 +364,11 @@ resource "helm_release" "grafana" {
     }
 
     "grafana.ini" = {
+      server = {
+        # Required so that alert notification links point to the Cloudflare tunnel
+        # URL instead of the internal cluster address (http://grafana:3000).
+        root_url = "https://monitoring.${var.root_domain}"
+      }
       users = {
         allow_sign_up = false
       }
