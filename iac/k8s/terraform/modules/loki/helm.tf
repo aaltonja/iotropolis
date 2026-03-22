@@ -46,6 +46,7 @@ resource "helm_release" "loki" {
 
       limits_config = {
         retention_period = var.retention
+        volume_enabled   = true
       }
     }
 
@@ -90,5 +91,15 @@ resource "helm_release" "loki" {
     }
 
     lokiCanary = { enabled = false }
+
+    # kiwigrid/k8s-sidecar 2.x uses Python 3.14 which strictly enforces CA cert keyUsage.
+    # MicroK8s self-signed CA lacks this extension, causing the rules sidecar to crash.
+    # Pin to 1.x (Python 3.12) until MicroK8s rotates its CA or the chart template
+    # correctly maps sidecar.rules.skipTlsVerify -> SKIP_TLS_VERIFY env var.
+    sidecar = {
+      image = {
+        tag = "1.30.3"
+      }
+    }
   })]
 }

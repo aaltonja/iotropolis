@@ -96,8 +96,8 @@ resource "helm_release" "grafana" {
           datasource = "Prometheus"
         }
         kubernetes-cluster = {
-          gnetId     = 6417
-          revision   = 1
+          gnetId     = 315
+          revision   = 3
           datasource = "Prometheus"
         }
         blackbox-exporter = {
@@ -131,6 +131,44 @@ resource "helm_release" "grafana" {
     # (Telegram, email, Slack, etc.) then edit the default notification policy.
     # ---------------------------------------------------------------------------
     alerting = {
+      # Telegram contact point — all alerts route here
+      "contactpoints.yaml" = {
+        apiVersion = 1
+        contactPoints = [
+          {
+            orgId = 1
+            name  = "Telegram"
+            receivers = [
+              {
+                uid  = "telegram"
+                type = "telegram"
+                settings = {
+                  bottoken   = var.telegram_bot_token
+                  chatid     = var.telegram_chat_id
+                  parse_mode = "HTML"
+                }
+                disableResolveMessage = false
+              }
+            ]
+          }
+        ]
+      }
+
+      # Route all alerts to Telegram, grouped by alertname+namespace
+      "policies.yaml" = {
+        apiVersion = 1
+        policies = [
+          {
+            orgId           = 1
+            receiver        = "Telegram"
+            group_by        = ["alertname", "namespace"]
+            group_wait      = "30s"
+            group_interval  = "5m"
+            repeat_interval = "4h"
+          }
+        ]
+      }
+
       "folders.yaml" = {
         apiVersion = 1
         folders = [

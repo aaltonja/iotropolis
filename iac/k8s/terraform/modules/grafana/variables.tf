@@ -35,3 +35,14 @@ variable "cluster_issuer" {
   description = "Cluster issuer name for cert-manager TLS"
   type        = string
 }
+
+variable "telegram_bot_token" {
+  description = "Telegram bot token for alert notifications"
+  type        = string
+  sensitive   = true
+}
+
+variable "telegram_chat_id" {
+  description = "Telegram chat ID to send alerts to"
+  type        = string
+}

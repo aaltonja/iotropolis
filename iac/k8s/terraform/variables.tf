@@ -152,3 +152,14 @@ variable "nextcloud_redis_password" {
   type        = string
   sensitive   = true
 }
+
+variable "telegram_bot_token" {
+  description = "Telegram bot token for Grafana alert notifications"
+  type        = string
+  sensitive   = true
+}
+
+variable "telegram_chat_id" {
+  description = "Telegram chat ID to send Grafana alerts to"
+  type        = string
+}

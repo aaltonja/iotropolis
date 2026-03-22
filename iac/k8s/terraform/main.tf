@@ -168,7 +168,7 @@ module "prometheus" {
   source = "./modules/prometheus"
 
   blackbox_targets     = local.monitored_endpoints
-  blackbox_service_url = "http://blackbox-exporter.monitoring.svc.cluster.local:9115"
+  blackbox_service_url = "http://blackbox-exporter-prometheus-blackbox-exporter.monitoring.svc.cluster.local:9115"
 
   depends_on = [module.cert-manager]
 }
@@ -182,11 +182,13 @@ module "loki" {
 module "grafana" {
   source = "./modules/grafana"
 
-  admin_password = var.grafana_admin_password
-  prometheus_url = module.prometheus.server_url
-  loki_url       = module.loki.loki_url
-  root_domain    = var.root_domain
-  cluster_issuer = module.cert-manager.cluster_issuer
+  admin_password     = var.grafana_admin_password
+  prometheus_url     = module.prometheus.server_url
+  loki_url           = module.loki.loki_url
+  root_domain        = var.root_domain
+  cluster_issuer     = module.cert-manager.cluster_issuer
+  telegram_bot_token = var.telegram_bot_token
+  telegram_chat_id   = var.telegram_chat_id
 
   depends_on = [module.prometheus, module.loki, module.ingress-nginx]
 }
