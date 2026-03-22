@@ -49,7 +49,7 @@ locals {
     📊 {{ `{{` }} .ValueString {{ `}}` }}
     {{ `{{` }} end -{{ `}}` }}
     {{ `{{` }}- end -{{ `}}` }}
-    <a href='{{ `{{` }} .ExternalURL {{ `}}` }}/alerting/list'>▶ View in Grafana</a>
+    <a href='{{ `{{` }} .ExternalURL {{ `}}` }}alerting/list'>▶ View in Grafana</a>
     EOT
 }
 
