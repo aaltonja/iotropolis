@@ -231,6 +231,10 @@ resource "helm_release" "grafana" {
           {
             uid   = "log-alerts"
             title = "Log Alerts"
+          },
+          {
+            uid   = "infra-alerts"
+            title = "Infrastructure Alerts"
           }
         ]
       }
@@ -353,6 +357,489 @@ resource "helm_release" "grafana" {
                           operator  = { type = "and" }
                         }
                       ]
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          # ---------------------------------------------------------------
+          # Infrastructure alert rules — evaluated by Grafana, querying
+          # Prometheus datasource. Routes to Telegram via the same contact
+          # point and message template as the Loki log alerts above.
+          # ---------------------------------------------------------------
+          {
+            orgId    = 1
+            name     = "Infrastructure Alerts"
+            folder   = "Infrastructure Alerts"
+            interval = "1m"
+            rules = [
+              {
+                uid          = "infra-high-disk"
+                title        = "High Disk Usage"
+                condition    = "C"
+                for          = "5m"
+                noDataState  = "NoData"
+                execErrState = "Error"
+                labels       = { severity = "warning" }
+                annotations = {
+                  summary     = "Low disk space on {{ \"{{\" }} $labels.instance {{ \"}}\" }}"
+                  description = "Root filesystem is {{ \"{{\" }} $values.B.Value | humanizePercentage {{ \"}}\" }} free (threshold: 20%)"
+                }
+                data = [
+                  {
+                    refId             = "A"
+                    datasourceUid     = "prometheus"
+                    queryType         = ""
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId   = "A"
+                      expr    = "node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}"
+                      instant = true
+                      range   = false
+                    }
+                  },
+                  {
+                    refId             = "B"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "B"
+                      type       = "reduce"
+                      reducer    = "last"
+                      expression = "A"
+                    }
+                  },
+                  {
+                    refId             = "C"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "C"
+                      type       = "threshold"
+                      expression = "B"
+                      conditions = [{
+                        evaluator = { type = "lt", params = [0.20] }
+                        operator  = { type = "and" }
+                      }]
+                    }
+                  }
+                ]
+              },
+              {
+                uid          = "infra-high-memory"
+                title        = "High Memory Usage"
+                condition    = "C"
+                for          = "10m"
+                noDataState  = "NoData"
+                execErrState = "Error"
+                labels       = { severity = "warning" }
+                annotations = {
+                  summary     = "High memory usage on {{ \"{{\" }} $labels.instance {{ \"}}\" }}"
+                  description = "Memory usage is at {{ \"{{\" }} $values.B.Value | humanizePercentage {{ \"}}\" }} and has been above 85% for over 10 minutes"
+                }
+                data = [
+                  {
+                    refId             = "A"
+                    datasourceUid     = "prometheus"
+                    queryType         = ""
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId   = "A"
+                      expr    = "1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)"
+                      instant = true
+                      range   = false
+                    }
+                  },
+                  {
+                    refId             = "B"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "B"
+                      type       = "reduce"
+                      reducer    = "last"
+                      expression = "A"
+                    }
+                  },
+                  {
+                    refId             = "C"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "C"
+                      type       = "threshold"
+                      expression = "B"
+                      conditions = [{
+                        evaluator = { type = "gt", params = [0.85] }
+                        operator  = { type = "and" }
+                      }]
+                    }
+                  }
+                ]
+              },
+              {
+                uid          = "infra-high-cpu"
+                title        = "High CPU Load"
+                condition    = "C"
+                for          = "15m"
+                noDataState  = "NoData"
+                execErrState = "Error"
+                labels       = { severity = "warning" }
+                annotations = {
+                  summary     = "High CPU load on {{ \"{{\" }} $labels.instance {{ \"}}\" }}"
+                  description = "CPU is only {{ \"{{\" }} $values.B.Value | humanizePercentage {{ \"}}\" }} idle — system has been under heavy load for 15 minutes (threshold: 10% idle)"
+                }
+                data = [
+                  {
+                    refId             = "A"
+                    datasourceUid     = "prometheus"
+                    queryType         = ""
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId   = "A"
+                      expr    = "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))"
+                      instant = true
+                      range   = false
+                    }
+                  },
+                  {
+                    refId             = "B"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "B"
+                      type       = "reduce"
+                      reducer    = "last"
+                      expression = "A"
+                    }
+                  },
+                  {
+                    refId             = "C"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "C"
+                      type       = "threshold"
+                      expression = "B"
+                      conditions = [{
+                        evaluator = { type = "lt", params = [0.10] }
+                        operator  = { type = "and" }
+                      }]
+                    }
+                  }
+                ]
+              },
+              {
+                uid          = "infra-pod-crash-looping"
+                title        = "Pod Crash Looping"
+                condition    = "C"
+                for          = "5m"
+                noDataState  = "NoData"
+                execErrState = "Error"
+                labels       = { severity = "critical" }
+                annotations = {
+                  summary     = "Pod is crash looping: {{ \"{{\" }} $labels.namespace {{ \"}}\" }}/{{ \"{{\" }} $labels.pod {{ \"}}\" }}"
+                  description = "Container {{ \"{{\" }} $labels.container {{ \"}}\" }} restarted {{ \"{{\" }} $values.B.Value | humanize {{ \"}}\" }} times in the last 5 minutes"
+                }
+                data = [
+                  {
+                    # rate([15m]) needs a wider lookback window
+                    refId             = "A"
+                    datasourceUid     = "prometheus"
+                    queryType         = ""
+                    relativeTimeRange = { from = 1200, to = 0 }
+                    model = {
+                      refId   = "A"
+                      expr    = "rate(kube_pod_container_status_restarts_total[15m]) * 60 * 5"
+                      instant = true
+                      range   = false
+                    }
+                  },
+                  {
+                    refId             = "B"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 1200, to = 0 }
+                    model = {
+                      refId      = "B"
+                      type       = "reduce"
+                      reducer    = "last"
+                      expression = "A"
+                    }
+                  },
+                  {
+                    refId             = "C"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 1200, to = 0 }
+                    model = {
+                      refId      = "C"
+                      type       = "threshold"
+                      expression = "B"
+                      conditions = [{
+                        evaluator = { type = "gt", params = [0] }
+                        operator  = { type = "and" }
+                      }]
+                    }
+                  }
+                ]
+              },
+              {
+                uid          = "infra-pod-not-ready"
+                title        = "Pod Not Ready"
+                condition    = "C"
+                for          = "5m"
+                noDataState  = "NoData"
+                execErrState = "Error"
+                labels       = { severity = "warning" }
+                annotations = {
+                  summary     = "Pod stuck in {{ \"{{\" }} $labels.phase {{ \"}}\" }}: {{ \"{{\" }} $labels.namespace {{ \"}}\" }}/{{ \"{{\" }} $labels.pod {{ \"}}\" }}"
+                  description = "{{ \"{{\" }} $labels.pod {{ \"}}\" }} has been in {{ \"{{\" }} $labels.phase {{ \"}}\" }} phase for over 5 minutes and is not recovering"
+                }
+                data = [
+                  {
+                    refId             = "A"
+                    datasourceUid     = "prometheus"
+                    queryType         = ""
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId   = "A"
+                      expr    = "kube_pod_status_phase{phase=~\"Failed|Unknown\"}"
+                      instant = true
+                      range   = false
+                    }
+                  },
+                  {
+                    refId             = "B"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "B"
+                      type       = "reduce"
+                      reducer    = "last"
+                      expression = "A"
+                    }
+                  },
+                  {
+                    refId             = "C"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "C"
+                      type       = "threshold"
+                      expression = "B"
+                      conditions = [{
+                        evaluator = { type = "gt", params = [0] }
+                        operator  = { type = "and" }
+                      }]
+                    }
+                  }
+                ]
+              },
+              {
+                uid          = "infra-node-disk-pressure"
+                title        = "Node Disk Pressure"
+                condition    = "C"
+                for          = "0s"
+                noDataState  = "NoData"
+                execErrState = "Error"
+                labels       = { severity = "critical" }
+                annotations = {
+                  summary     = "Node {{ \"{{\" }} $labels.node {{ \"}}\" }} has disk pressure"
+                  description = "The node is reporting DiskPressure — it is running low on disk space and new pods may fail to schedule"
+                }
+                data = [
+                  {
+                    refId             = "A"
+                    datasourceUid     = "prometheus"
+                    queryType         = ""
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId   = "A"
+                      expr    = "kube_node_status_condition{condition=\"DiskPressure\",status=\"true\"}"
+                      instant = true
+                      range   = false
+                    }
+                  },
+                  {
+                    refId             = "B"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "B"
+                      type       = "reduce"
+                      reducer    = "last"
+                      expression = "A"
+                    }
+                  },
+                  {
+                    refId             = "C"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "C"
+                      type       = "threshold"
+                      expression = "B"
+                      conditions = [{
+                        evaluator = { type = "gt", params = [0] }
+                        operator  = { type = "and" }
+                      }]
+                    }
+                  }
+                ]
+              },
+              {
+                uid          = "infra-endpoint-down"
+                title        = "Endpoint Down"
+                condition    = "C"
+                for          = "2m"
+                noDataState  = "NoData"
+                execErrState = "Error"
+                labels       = { severity = "critical" }
+                annotations = {
+                  summary     = "Endpoint is down: {{ \"{{\" }} $labels.instance {{ \"}}\" }}"
+                  description = "{{ \"{{\" }} $labels.instance {{ \"}}\" }} has been failing health checks for over 2 minutes"
+                }
+                data = [
+                  {
+                    refId             = "A"
+                    datasourceUid     = "prometheus"
+                    queryType         = ""
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId   = "A"
+                      expr    = "probe_success"
+                      instant = true
+                      range   = false
+                    }
+                  },
+                  {
+                    refId             = "B"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "B"
+                      type       = "reduce"
+                      reducer    = "last"
+                      expression = "A"
+                    }
+                  },
+                  {
+                    refId             = "C"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "C"
+                      type       = "threshold"
+                      expression = "B"
+                      conditions = [{
+                        evaluator = { type = "lt", params = [1] }
+                        operator  = { type = "and" }
+                      }]
+                    }
+                  }
+                ]
+              },
+              {
+                uid          = "infra-slow-endpoint"
+                title        = "Slow Endpoint Response"
+                condition    = "C"
+                for          = "5m"
+                noDataState  = "NoData"
+                execErrState = "Error"
+                labels       = { severity = "warning" }
+                annotations = {
+                  summary     = "Slow response from {{ \"{{\" }} $labels.instance {{ \"}}\" }}"
+                  description = "Response time is {{ \"{{\" }} $values.B.Value | humanizeDuration {{ \"}}\" }} (threshold: 3s) — endpoint has been slow for 5 minutes"
+                }
+                data = [
+                  {
+                    refId             = "A"
+                    datasourceUid     = "prometheus"
+                    queryType         = ""
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId   = "A"
+                      expr    = "probe_duration_seconds"
+                      instant = true
+                      range   = false
+                    }
+                  },
+                  {
+                    refId             = "B"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "B"
+                      type       = "reduce"
+                      reducer    = "last"
+                      expression = "A"
+                    }
+                  },
+                  {
+                    refId             = "C"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "C"
+                      type       = "threshold"
+                      expression = "B"
+                      conditions = [{
+                        evaluator = { type = "gt", params = [3] }
+                        operator  = { type = "and" }
+                      }]
+                    }
+                  }
+                ]
+              },
+              {
+                uid          = "infra-ssl-expiring"
+                title        = "SSL Certificate Expiring Soon"
+                condition    = "C"
+                for          = "0s"
+                noDataState  = "NoData"
+                execErrState = "Error"
+                labels       = { severity = "warning" }
+                annotations = {
+                  summary     = "SSL certificate expiring soon: {{ \"{{\" }} $labels.instance {{ \"}}\" }}"
+                  description = "Certificate for {{ \"{{\" }} $labels.instance {{ \"}}\" }} expires in {{ \"{{\" }} $values.B.Value | humanizeDuration {{ \"}}\" }} — renew before it causes an outage"
+                }
+                data = [
+                  {
+                    refId             = "A"
+                    datasourceUid     = "prometheus"
+                    queryType         = ""
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId   = "A"
+                      expr    = "probe_ssl_earliest_cert_expiry - time()"
+                      instant = true
+                      range   = false
+                    }
+                  },
+                  {
+                    refId             = "B"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "B"
+                      type       = "reduce"
+                      reducer    = "last"
+                      expression = "A"
+                    }
+                  },
+                  {
+                    refId             = "C"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "C"
+                      type       = "threshold"
+                      expression = "B"
+                      conditions = [{
+                        # 14 days in seconds
+                        evaluator = { type = "lt", params = [1209600] }
+                        operator  = { type = "and" }
+                      }]
                     }
                   }
                 ]

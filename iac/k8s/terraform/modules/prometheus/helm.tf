@@ -124,135 +124,14 @@ resource "helm_release" "prometheus" {
     ]) : ""
 
     # -------------------------------------------------------------------------
-    # Alert rules
+    # Alert rules — managed by Grafana (grafana module, rules.yaml) so that
+    # all notifications route through the single Grafana → Telegram pipeline.
+    # Keeping an empty groups list here prevents Prometheus from evaluating
+    # duplicate rules and sending them into the Alertmanager null receiver.
     # -------------------------------------------------------------------------
     serverFiles = {
       "alerting_rules.yml" = {
-        groups = [
-          {
-            name = "node"
-            rules = [
-              {
-                alert = "HighDiskUsage"
-                expr  = "(node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}) < 0.20"
-                for   = "5m"
-                labels = {
-                  severity = "warning"
-                }
-                annotations = {
-                  summary     = "Low disk space on {{ $labels.instance }}"
-                  description = "Root filesystem is {{ $value | humanizePercentage }} free (threshold: 20%)"
-                }
-              },
-              {
-                alert = "HighMemoryUsage"
-                expr  = "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) > 0.85"
-                for   = "10m"
-                labels = {
-                  severity = "warning"
-                }
-                annotations = {
-                  summary     = "High memory usage on {{ $labels.instance }}"
-                  description = "Memory usage is at {{ $value | humanizePercentage }} and has been above 85% for over 10 minutes"
-                }
-              },
-              {
-                alert = "HighCpuLoad"
-                expr  = "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) < 0.10"
-                for   = "15m"
-                labels = {
-                  severity = "warning"
-                }
-                annotations = {
-                  summary     = "High CPU load on {{ $labels.instance }}"
-                  description = "CPU is only {{ $value | humanizePercentage }} idle — system has been under heavy load for 15 minutes (threshold: 10% idle)"
-                }
-              },
-            ]
-          },
-          {
-            name = "kubernetes"
-            rules = [
-              {
-                alert = "PodCrashLooping"
-                expr  = "rate(kube_pod_container_status_restarts_total[15m]) * 60 * 5 > 0"
-                for   = "5m"
-                labels = {
-                  severity = "critical"
-                }
-                annotations = {
-                  summary     = "Pod is crash looping: {{ $labels.namespace }}/{{ $labels.pod }}"
-                  description = "Container {{ $labels.container }} restarted {{ $value | humanize }} times in the last 5 minutes"
-                }
-              },
-              {
-                alert = "PodNotReady"
-                expr  = "kube_pod_status_phase{phase=~\"Failed|Unknown\"} > 0"
-                for   = "5m"
-                labels = {
-                  severity = "warning"
-                }
-                annotations = {
-                  summary     = "Pod stuck in {{ $labels.phase }}: {{ $labels.namespace }}/{{ $labels.pod }}"
-                  description = "{{ $labels.pod }} has been in {{ $labels.phase }} phase for over 5 minutes and is not recovering"
-                }
-              },
-              {
-                alert = "NodeDiskPressure"
-                expr  = "kube_node_status_condition{condition=\"DiskPressure\",status=\"true\"} == 1"
-                for   = "0m"
-                labels = {
-                  severity = "critical"
-                }
-                annotations = {
-                  summary     = "Node {{ $labels.node }} has disk pressure"
-                  description = "The node is reporting DiskPressure — it is running low on disk space and new pods may fail to schedule"
-                }
-              },
-            ]
-          },
-          {
-            name = "endpoints"
-            rules = [
-              {
-                alert = "EndpointDown"
-                expr  = "probe_success == 0"
-                for   = "2m"
-                labels = {
-                  severity = "critical"
-                }
-                annotations = {
-                  summary     = "Endpoint is down: {{ $labels.instance }}"
-                  description = "{{ $labels.instance }} has been failing health checks for over 2 minutes"
-                }
-              },
-              {
-                alert = "SlowEndpointResponse"
-                expr  = "probe_duration_seconds > 3"
-                for   = "5m"
-                labels = {
-                  severity = "warning"
-                }
-                annotations = {
-                  summary     = "Slow response from {{ $labels.instance }}"
-                  description = "Response time is {{ $value | humanizeDuration }} (threshold: 3s) — endpoint has been slow for 5 minutes"
-                }
-              },
-              {
-                alert = "SSLCertExpiringSoon"
-                expr  = "probe_ssl_earliest_cert_expiry - time() < 86400 * 14"
-                for   = "0m"
-                labels = {
-                  severity = "warning"
-                }
-                annotations = {
-                  summary     = "SSL certificate expiring soon: {{ $labels.instance }}"
-                  description = "Certificate for {{ $labels.instance }} expires in {{ $value | humanizeDuration }} — renew before it causes an outage"
-                }
-              },
-            ]
-          },
-        ]
+        groups = []
       }
     }
 

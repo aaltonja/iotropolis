@@ -45,9 +45,9 @@ All secrets and environment-specific values go in `env.tfvars` (not committed to
 
 ## Alerting — Telegram setup
 
-Alerts fire from two sources:
-- **Prometheus** — infrastructure/endpoint alerts (disk, memory, CPU, pod crashes, SSL expiry)
-- **Grafana** — log-based alerts (error/exception/fatal log lines via Loki)
+Alerts fire from two sources, both evaluated by Grafana and routed to Telegram via the same contact point and message template:
+- **Grafana / Prometheus** — infrastructure alerts (disk, memory, CPU, pod crashes, SSL expiry) querying the Prometheus datasource
+- **Grafana / Loki** — log-based alerts (error/exception/fatal log lines via Loki)
 
 All alerts are routed to Telegram via a provisioned Grafana contact point with a custom HTML message template. Each notification includes a severity icon, summary, relevant labels (namespace/pod/node/instance), the current metric value, and a direct link to Grafana's alert list using the Cloudflare tunnel URL (`https://monitoring.<root_domain>`).
 
@@ -70,19 +70,19 @@ All alerts are routed to Telegram via a provisioned Grafana contact point with a
 
 ### Alert rules
 
-| Alert | Source | Trigger |
-|---|---|---|
-| `HighDiskUsage` | Prometheus | Root filesystem < 20% free for 5m |
-| `HighMemoryUsage` | Prometheus | Memory > 85% for 10m |
-| `HighCpuLoad` | Prometheus | CPU idle < 10% for 15m |
-| `NodeDiskPressure` | Prometheus | Kubernetes node reports DiskPressure |
-| `PodCrashLooping` | Prometheus | Pod restarting frequently |
-| `PodNotReady` | Prometheus | Pod in Failed/Unknown phase for 5m |
-| `EndpointDown` | Prometheus | Blackbox probe failure for 2m |
-| `SlowEndpointResponse` | Prometheus | Response time > 3s for 5m |
-| `SSLCertExpiringSoon` | Prometheus | TLS cert expires within 14 days |
-| `Pod Error Logs` | Grafana/Loki | > 5 error/exception lines in 5m |
-| `Pod Fatal/Panic Logs` | Grafana/Loki | Any fatal/panic log line |
+| Alert | Trigger |
+|---|---|
+| `High Disk Usage` | Root filesystem < 20% free for 5m |
+| `High Memory Usage` | Memory > 85% for 10m |
+| `High CPU Load` | CPU idle < 10% for 15m |
+| `Node Disk Pressure` | Kubernetes node reports DiskPressure |
+| `Pod Crash Looping` | Pod restarting frequently |
+| `Pod Not Ready` | Pod in Failed/Unknown phase for 5m |
+| `Endpoint Down` | Blackbox probe failure for 2m |
+| `Slow Endpoint Response` | Response time > 3s for 5m |
+| `SSL Certificate Expiring Soon` | TLS cert expires within 14 days |
+| `Pod Error Logs` | > 5 error/exception lines in 5m |
+| `Pod Fatal/Panic Logs` | Any fatal/panic log line |
 
 ## Modules
 
