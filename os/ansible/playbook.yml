@@ -1,0 +1,11 @@
+---
+- name: Configure RPi5 node
+  hosts: all
+  become: true
+  roles:
+    - base
+    - argon_case
+    - docker
+    - microk8s
+    - zsh
+    - cloudflared

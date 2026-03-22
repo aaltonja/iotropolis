@@ -1,0 +1,19 @@
+---
+node_username: ubuntu
+node_timezone: Europe/Helsinki
+
+microk8s_channel: "1.31/stable"
+microk8s_addons:
+  - dns
+  - hostpath-storage
+  - metrics-server
+
+cloudflared_image: "cloudflare/cloudflared:2025.1.0"
+
+# Sensitive vars — store the actual token in an ansible-vault encrypted file:
+#   ansible-vault encrypt_string 'your-token-here' --name 'vault_cloudflared_tunnel_token'
+# Then create group_vars/all/vault.yml (never commit unencrypted):
+#   vault_cloudflared_tunnel_token: !vault |
+#     $ANSIBLE_VAULT;1.1;AES256
+#     ...
+cloudflared_tunnel_token: "{{ vault_cloudflared_tunnel_token }}"

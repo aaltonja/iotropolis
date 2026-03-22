@@ -1,0 +1,31 @@
+---
+- name: Update and upgrade apt packages
+  apt:
+    update_cache: true
+    upgrade: dist
+    cache_valid_time: 3600
+
+- name: Install base packages
+  apt:
+    name:
+      - git
+      - htop
+      - curl
+      - vim
+      - tmux
+      - zsh
+    state: present
+
+- name: Set timezone
+  timezone:
+    name: "{{ node_timezone }}"
+
+- name: Check if reboot is required
+  stat:
+    path: /var/run/reboot-required
+  register: reboot_required
+
+- name: Reboot if required after upgrade
+  reboot:
+    reboot_timeout: 120
+  when: reboot_required.stat.exists

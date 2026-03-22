@@ -1,1 +1,33 @@
-Monorepo to contain all the required things to run home system
+# iotropolis
+
+Monorepo for the full home system — physical node provisioning, Kubernetes workloads, and OS configuration.
+
+## Repository structure
+
+```
+iotropolis/
+  os/
+    install.sh          # Legacy manual reference runbook (superseded by Ansible)
+    ansible/            # Automated node provisioning — see os/ansible/README.md
+  iac/
+    k8s/
+      terraform/        # Kubernetes workloads via Terraform + Helm — see iac/k8s/terraform/README.md
+```
+
+## Stack overview
+
+| Layer | Tooling | Docs |
+|---|---|---|
+| Physical node OS | Ansible | [os/ansible/README.md](os/ansible/README.md) |
+| Kubernetes workloads | Terraform + Helm | [iac/k8s/terraform/README.md](iac/k8s/terraform/README.md) |
+
+## Hardware
+
+- **Node**: Raspberry Pi 5 in Argon One V3 case
+- **Storage**: 465 GB NVMe (boot + cluster storage)
+- **Zigbee coordinator**: Sonoff Zigbee 3.0 USB Dongle Plus V2
+- **Kubernetes**: MicroK8s `1.31/stable` (single-node, multi-node expansion planned)
+
+## Tunnel / remote access
+
+Cloudflare Tunnel (`cloudflared`) runs as a Docker container on the node and exposes cluster ingresses externally without open inbound ports.

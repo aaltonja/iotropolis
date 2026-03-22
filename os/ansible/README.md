@@ -1,0 +1,84 @@
+# iotropolis — Node Ansible
+
+Provisions and configures the physical Raspberry Pi 5 node running the MicroK8s cluster.
+
+## Prerequisites
+
+- Ansible >= 2.15 installed locally (`brew install ansible`)
+- SSH access to the node (entry for `rpi5` in `~/.ssh/config`)
+- Ansible collections installed (see below)
+
+## First-time setup
+
+```bash
+cd os/ansible
+
+# Install required Ansible collections
+ansible-galaxy collection install -r requirements.yml
+
+# Create vault-encrypted file for secrets
+# You will be prompted for a vault password — store it in e.g. 1Password
+ansible-vault create group_vars/all/vault.yml
+```
+
+Add the following to `vault.yml` (the vault file is encrypted at rest and must never be committed unencrypted):
+
+```yaml
+vault_cloudflared_tunnel_token: "your-token-from-cloudflare-dashboard"
+```
+
+## Usage
+
+```bash
+# Dry run — shows what would change without touching anything
+ansible-playbook -i inventory.yml playbook.yml --check --ask-vault-pass
+
+# Apply
+ansible-playbook -i inventory.yml playbook.yml --ask-vault-pass
+
+# Run only a specific role
+ansible-playbook -i inventory.yml playbook.yml --tags microk8s --ask-vault-pass
+```
+
+## Roles
+
+| Role | What it does |
+|---|---|
+| `base` | `apt` upgrade, base packages (`git`, `htop`, `curl`, `vim`, `tmux`, `zsh`), timezone, conditional reboot |
+| `argon_case` | Installs Argon One V3 control script, deploys fan curve config, ensures `argononed` service is running |
+| `docker` | Installs Docker CE from the official repo (arm64), adds user to `docker` group |
+| `microk8s` | Installs MicroK8s via snap, enables addons, configures UFW firewall rules |
+| `zsh` | Sets ZSH as default shell, installs oh-my-zsh, configures theme and plugins, adds `kubectl` alias |
+| `cloudflared` | Runs `cloudflared` as a named Docker container with `restart=always` |
+
+## Configuration
+
+All non-secret variables are in [`group_vars/all/vars.yml`](group_vars/all/vars.yml).
+
+| Variable | Default | Description |
+|---|---|---|
+| `node_username` | `ubuntu` | OS user on the node |
+| `node_timezone` | `Europe/Helsinki` | System timezone |
+| `microk8s_channel` | `1.31/stable` | MicroK8s snap channel |
+| `microk8s_addons` | `[dns, hostpath-storage, metrics-server]` | Addons to enable |
+| `cloudflared_image` | `cloudflare/cloudflared:2025.1.0` | Docker image for the tunnel |
+| `cloudflared_tunnel_token` | `{{ vault_cloudflared_tunnel_token }}` | Token from Cloudflare dashboard (vault) |
+
+## Inventory
+
+[`inventory.yml`](inventory.yml) defines the single `rpi5` host. When adding more nodes, add them here and tag with appropriate group variables.
+
+## Adding a new node
+
+1. Add the host to `inventory.yml`
+2. Ensure SSH access works from your local machine
+3. Run `ansible-playbook -i inventory.yml playbook.yml --limit <new-host> --ask-vault-pass`
+
+## Firewall (UFW) rules
+
+| Port | Protocol | Purpose |
+|---|---|---|
+| 22 | TCP | SSH |
+| 80 | TCP | HTTP |
+| 443 | TCP | HTTPS |
+| 16443 | TCP | MicroK8s API server |

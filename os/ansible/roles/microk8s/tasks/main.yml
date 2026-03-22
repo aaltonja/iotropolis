@@ -1,0 +1,50 @@
+---
+- name: Install MicroK8s via snap
+  community.general.snap:
+    name: microk8s
+    classic: true
+    channel: "{{ microk8s_channel }}"
+
+- name: Add user to microk8s group
+  user:
+    name: "{{ node_username }}"
+    groups: microk8s
+    append: true
+
+- name: Wait for MicroK8s to be ready
+  command: microk8s status --wait-ready
+  changed_when: false
+  timeout: 120
+
+- name: Enable MicroK8s addons
+  command: microk8s enable {{ item }}
+  loop: "{{ microk8s_addons }}"
+  changed_when: false
+
+- name: Configure UFW - allow SSH
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+
+- name: Configure UFW - allow HTTP
+  community.general.ufw:
+    rule: allow
+    port: "80"
+    proto: tcp
+
+- name: Configure UFW - allow HTTPS
+  community.general.ufw:
+    rule: allow
+    port: "443"
+    proto: tcp
+
+- name: Configure UFW - allow MicroK8s API server
+  community.general.ufw:
+    rule: allow
+    port: "16443"
+    proto: tcp
+
+- name: Enable UFW
+  community.general.ufw:
+    state: enabled

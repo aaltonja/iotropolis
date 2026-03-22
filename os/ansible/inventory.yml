@@ -1,0 +1,7 @@
+all:
+  hosts:
+    rpi5:
+      ansible_host: 192.168.1.139
+      ansible_user: ubuntu
+      # SSH key is picked up from ~/.ssh/config automatically.
+      # Ensure your local ~/.ssh/config has an entry for rpi5.

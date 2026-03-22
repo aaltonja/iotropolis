@@ -1,0 +1,25 @@
+---
+- name: Check if Argon One script is already installed
+  stat:
+    path: /usr/bin/argon1-uninstall.sh
+  register: argon_installed
+
+- name: Install Argon One V3 control script
+  shell: curl -fsSL https://download.argon40.com/argon1.sh | bash
+  when: not argon_installed.stat.exists
+  changed_when: true
+
+- name: Deploy Argon fan curve config
+  copy:
+    src: argononed.conf
+    dest: /etc/argononed.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart argononed
+
+- name: Ensure argononed service is enabled and running
+  systemd:
+    name: argononed
+    enabled: true
+    state: started

@@ -1,0 +1,5 @@
+---
+- name: Restart argononed
+  systemd:
+    name: argononed
+    state: restarted

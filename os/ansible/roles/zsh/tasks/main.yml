@@ -1,0 +1,39 @@
+---
+- name: Set ZSH as default shell
+  user:
+    name: "{{ node_username }}"
+    shell: /usr/bin/zsh
+
+- name: Check if oh-my-zsh is installed
+  become: false
+  stat:
+    path: "/home/{{ node_username }}/.oh-my-zsh"
+  register: ohmyzsh_installed
+
+- name: Install oh-my-zsh (unattended)
+  become: false
+  shell: >
+    sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
+  when: not ohmyzsh_installed.stat.exists
+  changed_when: true
+
+- name: Set ZSH theme
+  become: false
+  lineinfile:
+    path: "/home/{{ node_username }}/.zshrc"
+    regexp: '^ZSH_THEME='
+    line: 'ZSH_THEME="simple"'
+
+- name: Set oh-my-zsh plugins
+  become: false
+  lineinfile:
+    path: "/home/{{ node_username }}/.zshrc"
+    regexp: '^plugins='
+    line: 'plugins=(git)'
+
+- name: Add kubectl alias to .zshrc
+  become: false
+  lineinfile:
+    path: "/home/{{ node_username }}/.zshrc"
+    regexp: '^alias kubectl='
+    line: 'alias kubectl="microk8s kubectl"'
