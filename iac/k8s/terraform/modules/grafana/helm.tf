@@ -45,8 +45,8 @@ locals {
     {{ `{{` }}- if .Labels.instance }}
     🔗 Target: <code>{{ `{{` }} .Labels.instance {{ `}}` }}</code>
     {{ `{{` }} end -{{ `}}` }}
-    {{ `{{` }}- if .ValueString }}
-    📊 {{ `{{` }} .ValueString {{ `}}` }}
+    {{ `{{` }}- if .Values.B }}
+    📊 Count: {{ `{{` }} .Values.B {{ `}}` }}
     {{ `{{` }} end -{{ `}}` }}
     {{ `{{` }}- end -{{ `}}` }}
     <a href='{{ `{{` }} .ExternalURL {{ `}}` }}alerting/list'>▶ View in Grafana</a>
@@ -272,7 +272,7 @@ resource "helm_release" "grafana" {
                     relativeTimeRange = { from = 300, to = 0 }
                     model = {
                       refId     = "A"
-                      expr      = "sum by (namespace, pod) (count_over_time({namespace=~\".+\"} |~ \"(?i)(error|exception)\" [5m]))"
+                      expr      = "sum by (namespace, pod) (count_over_time({namespace=~\".+\", namespace!~\"grafana|logging|ingress-nginx\"} |~ \"(?i)(error|exception)\" [5m]))"
                       queryType = "range"
                     }
                   },
@@ -318,7 +318,7 @@ resource "helm_release" "grafana" {
                 }
                 annotations = {
                   summary     = "Fatal/panic logs in {{ \"{{\" }} $labels.namespace {{ \"}}\" }}/{{ \"{{\" }} $labels.pod {{ \"}}\" }}"
-                  description = "A fatal or panic log line was detected — {{ \"{{\" }} $labels.pod {{ \"}}\" }} may be crashing"
+                  description = "{{ \"{{\" }} $values.B {{ \"}}\" }} fatal or panic log line(s) in the last 5 minutes — {{ \"{{\" }} $labels.pod {{ \"}}\" }} may be crashing"
                 }
                 data = [
                   {
@@ -328,7 +328,7 @@ resource "helm_release" "grafana" {
                     relativeTimeRange = { from = 300, to = 0 }
                     model = {
                       refId     = "A"
-                      expr      = "sum by (namespace, pod) (count_over_time({namespace=~\".+\"} |~ \"(?i)(fatal|panic)\" [5m]))"
+                      expr      = "sum by (namespace, pod) (count_over_time({namespace=~\".+\", namespace!~\"grafana|logging|ingress-nginx\"} |~ \"(?i)(fatal|panic)\" [5m]))"
                       queryType = "range"
                     }
                   },
