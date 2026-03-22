@@ -255,7 +255,7 @@ resource "helm_release" "grafana" {
                 title     = "Pod Error Logs"
                 condition = "C"
                 for       = "5m"
-                noDataState  = "NoData"
+                noDataState  = "OK"
                 execErrState = "Error"
                 labels = {
                   severity = "warning"
@@ -311,7 +311,7 @@ resource "helm_release" "grafana" {
                 title     = "Pod Fatal/Panic Logs"
                 condition = "C"
                 for       = "0s"
-                noDataState  = "NoData"
+                noDataState  = "OK"
                 execErrState = "Error"
                 labels = {
                   severity = "critical"
