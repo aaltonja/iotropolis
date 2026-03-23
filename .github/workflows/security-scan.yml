@@ -14,8 +14,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      security-events: write
-      actions: read
 
     steps:
       - name: Checkout repository
@@ -27,23 +25,14 @@ jobs:
           scan-type: fs
           scan-ref: .
           scanners: vuln,secret,misconfig
-          format: sarif
-          output: trivy-fs.sarif
-
-      - name: Upload SARIF to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@v4
-        if: always()
-        with:
-          sarif_file: trivy-fs.sarif
-          category: trivy-iac
+          format: table
+          exit-code: '1'
 
   trivy-image:
     name: Docker Image Scan
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      security-events: write
-      actions: read
 
     steps:
       - name: Checkout repository
@@ -67,12 +56,5 @@ jobs:
           image-ref: cron-jobs:scan
           scanners: vuln
           ignore-unfixed: true
-          format: sarif
-          output: trivy-image.sarif
-
-      - name: Upload SARIF to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@v4
-        if: always()
-        with:
-          sarif_file: trivy-image.sarif
-          category: trivy-image
+          format: table
+          exit-code: '1'

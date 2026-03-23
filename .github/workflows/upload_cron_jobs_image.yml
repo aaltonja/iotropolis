@@ -3,6 +3,7 @@ name: Upload Cron Jobs Image to Registry
 env:
   DOCKER_REGISTRY: ghcr.io
   DOCKER_IMAGE_NAME: cron-jobs
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 on:
   workflow_dispatch:
