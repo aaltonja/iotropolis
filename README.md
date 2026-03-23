@@ -20,6 +20,8 @@ iotropolis/
 |---|---|---|
 | Physical node OS | Ansible | [os/ansible/README.md](os/ansible/README.md) |
 | Kubernetes workloads | Terraform + Helm | [iac/k8s/terraform/README.md](iac/k8s/terraform/README.md) |
+| Dependency updates | Renovate | [.github/renovate.json](.github/renovate.json) |
+| Vulnerability scanning | Trivy (GitHub Actions) | [.github/workflows/security-scan.yml](.github/workflows/security-scan.yml) |
 
 ## Hardware
 
