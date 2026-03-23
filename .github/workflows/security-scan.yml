@@ -26,6 +26,7 @@ jobs:
           scan-ref: .
           scanners: vuln,secret,misconfig
           severity: HIGH,CRITICAL
+          trivyignores: .trivyignore
           format: table
           output: trivy-fs.txt
           exit-code: '0'
@@ -75,6 +76,7 @@ jobs:
           scanners: vuln
           ignore-unfixed: true
           severity: HIGH,CRITICAL
+          trivyignores: .trivyignore
           format: table
           output: trivy-image.txt
           exit-code: '0'

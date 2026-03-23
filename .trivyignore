@@ -1,0 +1,5 @@
+# CVE-2026-25679: net/url IPv6 parsing issue in Go stdlib
+# Affects kubectl v1.35.3 (built with Go v1.25.7).
+# Fixed in Go 1.25.8 / 1.26.1 — pending incorporation into a kubectl patch release.
+# Remove this entry once kubectl is rebuilt against the patched Go version.
+CVE-2026-25679
