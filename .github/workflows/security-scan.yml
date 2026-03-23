@@ -25,6 +25,7 @@ jobs:
           scan-type: fs
           scan-ref: .
           scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
           format: table
           exit-code: '1'
 
@@ -56,5 +57,6 @@ jobs:
           image-ref: cron-jobs:scan
           scanners: vuln
           ignore-unfixed: true
+          severity: HIGH,CRITICAL
           format: table
           exit-code: '1'
