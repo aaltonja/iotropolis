@@ -2,14 +2,16 @@ FROM alpine:3.21
 
 # Set arguments for products and versions
 ARG KUBECTL_VERSION=v1.28.0
+# TARGETARCH is set automatically by Docker buildx ("amd64" or "arm64")
+ARG TARGETARCH
 
 # Install dependencies and AWS CLI & PostgreSQL client
 # aws-cli is around ~100MB
 RUN apk add --update --virtual .deps --no-cache gnupg wget unzip && \
     apk add --no-cache aws-cli bash postgresql-client && \
     cd /tmp && \
-    # Install kubectl
-    wget https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/arm64/kubectl -O /usr/local/bin/kubectl && \
+    # Install kubectl for the target architecture
+    wget https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl -O /usr/local/bin/kubectl && \
     chmod +x /usr/local/bin/kubectl && \
     # Remove temporary files & build dependencies
     rm -rf /tmp/* && \
