@@ -20,4 +20,7 @@ RUN apk add --update --virtual .deps --no-cache gnupg wget unzip && \
 # Verify installations
 RUN aws --version && kubectl version --client
 
+RUN adduser -D -u 1000 jobrunner
+USER jobrunner
+
 CMD ["/bin/sh"]
