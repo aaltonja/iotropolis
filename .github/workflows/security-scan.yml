@@ -27,7 +27,24 @@ jobs:
           scanners: vuln,secret,misconfig
           severity: HIGH,CRITICAL
           format: table
-          exit-code: '1'
+          output: trivy-fs.txt
+          exit-code: '0'
+
+      - name: Report findings
+        if: always()
+        run: |
+          if [ -s trivy-fs.txt ]; then
+            echo "### :rotating_light: HIGH/CRITICAL findings — IaC & Secrets" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            cat trivy-fs.txt >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            cat trivy-fs.txt
+            echo "::error::HIGH or CRITICAL findings detected. See job summary for details."
+            exit 1
+          else
+            echo "### :white_check_mark: No HIGH/CRITICAL findings — IaC & Secrets" >> "$GITHUB_STEP_SUMMARY"
+            echo "No HIGH or CRITICAL findings."
+          fi
 
   trivy-image:
     name: Docker Image Scan
@@ -59,4 +76,21 @@ jobs:
           ignore-unfixed: true
           severity: HIGH,CRITICAL
           format: table
-          exit-code: '1'
+          output: trivy-image.txt
+          exit-code: '0'
+
+      - name: Report findings
+        if: always()
+        run: |
+          if [ -s trivy-image.txt ]; then
+            echo "### :rotating_light: HIGH/CRITICAL findings — Docker Image" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            cat trivy-image.txt >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            cat trivy-image.txt
+            echo "::error::HIGH or CRITICAL findings detected. See job summary for details."
+            exit 1
+          else
+            echo "### :white_check_mark: No HIGH/CRITICAL findings — Docker Image" >> "$GITHUB_STEP_SUMMARY"
+            echo "No HIGH or CRITICAL findings."
+          fi
