@@ -28,7 +28,7 @@ iotropolis/
 - **Node**: Raspberry Pi 5 in Argon One V3 case
 - **Storage**: 465 GB NVMe (boot + cluster storage)
 - **Zigbee coordinator**: Sonoff Zigbee 3.0 USB Dongle Plus V2
-- **Kubernetes**: MicroK8s `1.31/stable` (single-node, multi-node expansion planned)
+- **Kubernetes**: MicroK8s `1.35/stable` (single-node, multi-node expansion planned)
 
 ## Tunnel / remote access
 

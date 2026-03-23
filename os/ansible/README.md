@@ -59,7 +59,7 @@ All non-secret variables are in [`group_vars/all/vars.yml`](group_vars/all/vars.
 |---|---|---|
 | `node_username` | `ubuntu` | OS user on the node |
 | `node_timezone` | `Europe/Helsinki` | System timezone |
-| `microk8s_channel` | `1.31/stable` | MicroK8s snap channel |
+| `microk8s_channel` | `1.35/stable` | MicroK8s snap channel |
 | `microk8s_addons` | `[dns, hostpath-storage, metrics-server]` | Addons to enable |
 | `cloudflared_image` | `cloudflare/cloudflared:2025.1.0` | Docker image for the tunnel |
 | `cloudflared_tunnel_token` | `{{ vault_cloudflared_tunnel_token }}` | Token from Cloudflare dashboard (vault) |
