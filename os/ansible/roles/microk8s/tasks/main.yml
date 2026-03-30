@@ -21,6 +21,20 @@
   loop: "{{ microk8s_addons }}"
   changed_when: false
 
+- name: Configure kubelet container log rotation
+  lineinfile:
+    path: /var/snap/microk8s/current/args/kubelet
+    regexp: "^--container-log-max-size="
+    line: "--container-log-max-size={{ microk8s_container_log_max_size }}"
+  notify: Restart MicroK8s
+
+- name: Configure kubelet max log files per container
+  lineinfile:
+    path: /var/snap/microk8s/current/args/kubelet
+    regexp: "^--container-log-max-files="
+    line: "--container-log-max-files={{ microk8s_container_log_max_files }}"
+  notify: Restart MicroK8s
+
 - name: Configure UFW - allow SSH
   community.general.ufw:
     rule: allow
@@ -48,3 +62,18 @@
 - name: Enable UFW
   community.general.ufw:
     state: enabled
+
+- name: Clean up excess container log files
+  shell: |
+    find /var/log/pods -name '*.log' | \
+      awk -F/ '{print $1"/"$2"/"$3"/"$4"/"$5"/"$6}' | \
+      sort -u | while read dir; do
+        count=$(ls "$dir"/*.log 2>/dev/null | wc -l)
+        if [ "$count" -gt "{{ microk8s_container_log_max_files }}" ]; then
+          ls -t "$dir"/*.log | tail -n +$(({{ microk8s_container_log_max_files }} + 1)) | xargs rm -f
+        fi
+      done
+  args:
+    executable: /bin/bash
+  changed_when: false
+  ignore_errors: true

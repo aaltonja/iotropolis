@@ -60,6 +60,17 @@ resource "helm_release" "hass" {
         force_init     = true
         templateConfig = templatefile("${path.module}/configuration.yaml", {})
       }
+
+      resources = {
+        requests = {
+          cpu    = "100m"
+          memory = "256Mi"
+        }
+        limits = {
+          cpu    = "500m"
+          memory = "512Mi"
+        }
+      }
     }
   )]
 }

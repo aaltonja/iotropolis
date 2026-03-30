@@ -7,6 +7,10 @@ microk8s_addons:
   - dns
   - hostpath-storage
   - metrics-server
+# Kubelet container log rotation — prevents promtail OOM on startup from accumulated log files.
+# See: https://kubernetes.io/docs/concepts/cluster-administration/logging/#log-rotation
+microk8s_container_log_max_size: "10Mi"
+microk8s_container_log_max_files: 5
 
 cloudflared_image: "cloudflare/cloudflared:2025.1.0"
 
