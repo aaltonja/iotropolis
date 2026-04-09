@@ -5,16 +5,11 @@ resource "helm_release" "zigbee2mqtt" {
   repository = "https://koenkk.github.io/zigbee2mqtt-chart"
   version    = "2.9.1"
 
-  # Downgrade the image tag to 1.37.1 if getting errors like
-  # Error: EROFS: read-only file system, open '/app/data/configuration.yaml'...
-  # from 1.37.1 -> there is an issue https://github.com/Koenkk/zigbee2mqtt-chart/issues/4
-  # At least 2.0.0 fails immediatly
-
   values = [yamlencode(
     {
       nameOverride = var.release_name
       image = {
-        tag = "1.42.0" # test downgrading to 1.37.1 if 
+        tag = "2.9.2"
       }
       ingress = {
         enabled = true
