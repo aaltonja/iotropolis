@@ -8,7 +8,9 @@
     {
       "description": "kubectl version pinned via ARG in cron-jobs Dockerfile",
       "customType": "regex",
-      "fileMatch": ["(^|/)cron-jobs\\.Dockerfile$"],
+      "managerFilePatterns": [
+        "/(^|/)cron-jobs\\.Dockerfile$/"
+      ],
       "matchStrings": ["ARG KUBECTL_VERSION=(?<currentValue>v[\\d.]+)"],
       "depNameTemplate": "kubernetes/kubernetes",
       "datasourceTemplate": "github-releases"
