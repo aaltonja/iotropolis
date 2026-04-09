@@ -59,7 +59,7 @@ resource "helm_release" "grafana" {
   create_namespace = false
   repository       = "https://grafana-community.github.io/helm-charts"
   chart            = "grafana"
-  version          = "11.3.3"
+  version          = "11.6.0"
 
   values = [yamlencode({
     adminPassword = var.admin_password
