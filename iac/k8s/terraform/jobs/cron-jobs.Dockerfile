@@ -1,4 +1,4 @@
-FROM alpine:3.21
+FROM alpine:3.23
 
 # Set arguments for products and versions
 ARG KUBECTL_VERSION=v1.35.3
