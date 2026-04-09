@@ -10,7 +10,7 @@ resource "helm_release" "loki" {
   create_namespace = false
   repository       = "https://grafana-community.github.io/helm-charts"
   chart            = "loki"
-  version          = "8.0.0"
+  version          = "8.1.3"
 
   # Loki chart has large default timeouts on first install
   timeout = 600
