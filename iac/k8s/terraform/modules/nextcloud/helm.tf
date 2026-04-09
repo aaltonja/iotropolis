@@ -3,7 +3,7 @@ resource "helm_release" "nextcloud" {
   namespace  = var.namespace
   chart      = "nextcloud"
   repository = "https://nextcloud.github.io/helm/"
-  version    = "9.0.3" # app version 33.0.0 — verify at https://github.com/nextcloud/helm/releases
+  version    = "9.0.5" # app version 33.0.0 — verify at https://github.com/nextcloud/helm/releases
 
   values = [yamlencode({
     image = {
