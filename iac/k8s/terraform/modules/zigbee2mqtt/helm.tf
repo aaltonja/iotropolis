@@ -3,7 +3,7 @@ resource "helm_release" "zigbee2mqtt" {
   namespace  = var.namespace
   chart      = "zigbee2mqtt"
   repository = "https://koenkk.github.io/zigbee2mqtt-chart"
-  version    = "2.9.1"
+  version    = "2.9.2"
 
   values = [yamlencode(
     {
