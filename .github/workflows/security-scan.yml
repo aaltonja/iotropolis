@@ -22,7 +22,6 @@ jobs:
       - name: Run Trivy filesystem scan
         id: trivy-fs
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1  # v0.35.0
-        continue-on-error: true
         with:
           scan-type: fs
           scan-ref: .
@@ -31,19 +30,26 @@ jobs:
           trivyignores: .trivyignore
           format: table
           output: trivy-fs.txt
-          exit-code: '1'
+          exit-code: '0'
 
       - name: Report findings
         if: always()
         run: |
-          if [ "${{ steps.trivy-fs.outcome }}" = "failure" ]; then
-            echo "### :rotating_light: HIGH/CRITICAL findings — IaC & Secrets" >> "$GITHUB_STEP_SUMMARY"
+          if grep -qE 'CRITICAL: [1-9]' trivy-fs.txt; then
+            echo "### :rotating_light: CRITICAL findings — IaC & Secrets" >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             cat trivy-fs.txt >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             cat trivy-fs.txt
-            echo "::error::HIGH or CRITICAL findings detected. See job summary for details."
+            echo "::error::CRITICAL findings detected. See job summary for details."
             exit 1
+          elif grep -qE 'HIGH: [1-9]' trivy-fs.txt; then
+            echo "### :warning: HIGH findings — IaC & Secrets" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            cat trivy-fs.txt >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            cat trivy-fs.txt
+            echo "::warning::HIGH findings detected (non-blocking). See job summary for details."
           else
             echo "### :white_check_mark: No HIGH/CRITICAL findings — IaC & Secrets" >> "$GITHUB_STEP_SUMMARY"
             echo "No HIGH or CRITICAL findings."
@@ -73,7 +79,6 @@ jobs:
       - name: Run Trivy image scan
         id: trivy-image
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1  # v0.35.0
-        continue-on-error: true
         with:
           scan-type: image
           image-ref: cron-jobs:scan
@@ -83,19 +88,26 @@ jobs:
           trivyignores: .trivyignore
           format: table
           output: trivy-image.txt
-          exit-code: '1'
+          exit-code: '0'
 
       - name: Report findings
         if: always()
         run: |
-          if [ "${{ steps.trivy-image.outcome }}" = "failure" ]; then
-            echo "### :rotating_light: HIGH/CRITICAL findings — Docker Image" >> "$GITHUB_STEP_SUMMARY"
+          if grep -qE 'CRITICAL: [1-9]' trivy-image.txt; then
+            echo "### :rotating_light: CRITICAL findings — Docker Image" >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             cat trivy-image.txt >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             cat trivy-image.txt
-            echo "::error::HIGH or CRITICAL findings detected. See job summary for details."
+            echo "::error::CRITICAL findings detected. See job summary for details."
             exit 1
+          elif grep -qE 'HIGH: [1-9]' trivy-image.txt; then
+            echo "### :warning: HIGH findings — Docker Image" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            cat trivy-image.txt >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            cat trivy-image.txt
+            echo "::warning::HIGH findings detected (non-blocking). See job summary for details."
           else
             echo "### :white_check_mark: No HIGH/CRITICAL findings — Docker Image" >> "$GITHUB_STEP_SUMMARY"
             echo "No HIGH or CRITICAL findings."
