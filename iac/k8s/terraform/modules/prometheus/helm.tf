@@ -12,6 +12,7 @@ resource "helm_release" "prometheus" {
   repository       = "https://prometheus-community.github.io/helm-charts"
   chart            = "prometheus"
   version          = "28.16.0"
+  timeout          = 600
 
   values = [yamlencode({
     server = {
@@ -64,6 +65,10 @@ resource "helm_release" "prometheus" {
     # node-exporter: exposes host CPU / memory / disk / network metrics
     "prometheus-node-exporter" = {
       enabled = true
+
+      # kernel_hung collector requires /proc/sys/kernel/hung_task_detect_count
+      # which is not available on the Raspberry Pi 5 kernel — disable to suppress errors
+      extraArgs = ["--no-collector.kernel_hung"]
 
       resources = {
         requests = {
