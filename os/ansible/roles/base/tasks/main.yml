@@ -38,5 +38,5 @@
 
 - name: Reboot if required after upgrade
   reboot:
-    reboot_timeout: 120
+    reboot_timeout: 300
   when: reboot_required.stat.exists

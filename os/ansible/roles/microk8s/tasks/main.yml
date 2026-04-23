@@ -1,4 +1,11 @@
 ---
+- name: Refresh MicroK8s snap channel (handles channel switches on already-installed snaps)
+  command: snap refresh microk8s --channel={{ microk8s_channel }}
+  register: snap_refresh
+  changed_when: "'microk8s' in snap_refresh.stdout"
+  failed_when: snap_refresh.rc != 0 and 'has no updates available' not in snap_refresh.stderr
+  become: true
+
 - name: Install MicroK8s via snap
   community.general.snap:
     name: microk8s

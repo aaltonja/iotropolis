@@ -2,7 +2,7 @@
 node_username: ubuntu
 node_timezone: Europe/Helsinki
 
-microk8s_channel: "1.36/stable"
+microk8s_channel: "1.35/stable"
 microk8s_addons:
   - dns
   - hostpath-storage
