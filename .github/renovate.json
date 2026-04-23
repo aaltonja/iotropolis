@@ -14,6 +14,16 @@
       "matchStrings": ["ARG KUBECTL_VERSION=(?<currentValue>v[\\d.]+)"],
       "depNameTemplate": "kubernetes/kubernetes",
       "datasourceTemplate": "github-releases"
+    },
+    {
+      "description": "cloudflared Docker image version in Ansible vars",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)vars\\.yml$/"
+      ],
+      "matchStrings": ["cloudflared_image: \"cloudflare/cloudflared:(?<currentValue>[^\"]+)\""],
+      "depNameTemplate": "cloudflare/cloudflared",
+      "datasourceTemplate": "docker"
     }
   ],
   "packageRules": [
