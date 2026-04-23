@@ -115,6 +115,7 @@ variable "root_domain" {
 variable "backup_image_tag" {
   description = "Tag of the backup image"
   type        = string
+  default     = "sha-b1454c8"
 }
 
 variable "z2m_gui_auth_token" {
