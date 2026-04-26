@@ -3,7 +3,7 @@ resource "helm_release" "hass" {
   namespace  = var.namespace
   chart      = "home-assistant"
   repository = "http://pajikos.github.io/home-assistant-helm-chart/"
-  version    = "0.3.54"
+  version    = "0.3.56"
 
   values = [yamlencode(
     {
