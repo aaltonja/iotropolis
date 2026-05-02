@@ -31,6 +31,18 @@
   timezone:
     name: "{{ node_timezone }}"
 
+- name: Configure systemd-resolved DNS servers
+  ini_file:
+    path: /etc/systemd/resolved.conf
+    section: Resolve
+    option: "{{ item.option }}"
+    value: "{{ item.value }}"
+    mode: "0644"
+  loop:
+    - { option: DNS, value: "{{ node_dns_servers }}" }
+    - { option: FallbackDNS, value: "{{ node_fallback_dns }}" }
+  notify: Restart systemd-resolved
+
 - name: Check if reboot is required
   stat:
     path: /var/run/reboot-required

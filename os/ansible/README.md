@@ -44,7 +44,7 @@ ansible-playbook -i inventory.yml playbook.yml --tags microk8s --ask-vault-pass
 
 | Role | What it does |
 |---|---|
-| `base` | `apt` upgrade, base packages (`git`, `htop`, `curl`, `vim`, `tmux`, `zsh`), timezone, conditional reboot |
+| `base` | `apt` upgrade, base packages (`git`, `htop`, `curl`, `vim`, `tmux`, `zsh`), timezone, DNS config (systemd-resolved), conditional reboot |
 | `argon_case` | Installs Argon One V3 control script, deploys fan curve config, ensures `argononed` service is running |
 | `docker` | Installs Docker CE from the official repo (arm64), adds user to `docker` group |
 | `microk8s` | Installs MicroK8s via snap, enables addons, configures UFW firewall rules |
@@ -59,6 +59,8 @@ All non-secret variables are in [`group_vars/all/vars.yml`](group_vars/all/vars.
 |---|---|---|
 | `node_username` | `ubuntu` | OS user on the node |
 | `node_timezone` | `Europe/Helsinki` | System timezone |
+| `node_dns_servers` | `1.1.1.1 8.8.8.8 2001:14b8:1000::21` | Nameservers written to systemd-resolved — max 3 to stay within Kubernetes pod DNS limit |
+| `node_fallback_dns` | `9.9.9.9` | Fallback DNS written to systemd-resolved |
 | `microk8s_channel` | `1.35/stable` | MicroK8s snap channel |
 | `microk8s_addons` | `[dns, hostpath-storage, metrics-server]` | Addons to enable |
 | `microk8s_container_log_max_size` | `10Mi` | Max size per container log file before rotation |

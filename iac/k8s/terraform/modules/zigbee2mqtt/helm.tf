@@ -3,13 +3,13 @@ resource "helm_release" "zigbee2mqtt" {
   namespace  = var.namespace
   chart      = "zigbee2mqtt"
   repository = "https://koenkk.github.io/zigbee2mqtt-chart"
-  version    = "2.9.2"
+  version    = "2.10.0"
 
   values = [yamlencode(
     {
       nameOverride = var.release_name
       image = {
-        tag = "2.9.2"
+        tag = "2.10.0"
       }
       ingress = {
         enabled = true

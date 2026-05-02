@@ -1,6 +1,11 @@
 ---
 node_username: ubuntu
 node_timezone: Europe/Helsinki
+# Limit to ≤3 nameservers to stay within the Kubernetes resolv.conf limit.
+# Exceeding 3 triggers DNSConfigForming warnings in every pod and silently drops
+# the extra entries. Keep the IPv6 Telia resolver for IPv6 reachability.
+node_dns_servers: "1.1.1.1 8.8.8.8 2001:14b8:1000::21"
+node_fallback_dns: "9.9.9.9"
 
 microk8s_channel: "1.35/stable"
 microk8s_addons:
@@ -12,7 +17,7 @@ microk8s_addons:
 microk8s_container_log_max_size: "10Mi"
 microk8s_container_log_max_files: 5
 
-cloudflared_image: "cloudflare/cloudflared:2025.1.0"
+cloudflared_image: "cloudflare/cloudflared:2025.11.1"
 
 # Sensitive vars — store the actual token in an ansible-vault encrypted file:
 #   ansible-vault encrypt_string 'your-token-here' --name 'vault_cloudflared_tunnel_token'
