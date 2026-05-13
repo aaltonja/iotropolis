@@ -10,7 +10,7 @@ resource "helm_release" "uptime_kuma" {
   create_namespace = false
   repository       = "https://helm.irsigler.cloud"
   chart            = "uptime-kuma"
-  version          = "4.0.0"
+  version          = "4.1.0"
 
   values = [yamlencode({
     resources = {
