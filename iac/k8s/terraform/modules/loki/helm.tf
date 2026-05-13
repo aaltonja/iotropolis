@@ -27,6 +27,52 @@ resource "helm_release" "loki" {
         replication_factor = 1
       }
 
+      # Single-replica monolithic mode: override memberlist to not look up any peers.
+      #
+      # Background: the chart's extraMemberlistConfig default hardcodes
+      # loki-memberlist.<namespace>.svc.cluster.local as the join target and sets
+      # abort_if_cluster_join_fails=true. That headless service only exists in
+      # distributed/scalable mode, so single-replica setups crash after 10 failed
+      # DNS lookups (~4 minutes into startup).
+      #
+      # memberlistConfig fully replaces the chart's generated memberlist section.
+      # join_members=[] means this instance is its own single-member cluster —
+      # no peer discovery is needed when replicas=1.
+      #
+      # abort_if_cluster_join_fails=false is a safety net: if the list were
+      # non-empty and DNS failed, Loki would log a warning but keep running.
+      #
+      # bind_port=7946 is the Loki/Cortex/Mimir standard memberlist gossip port
+      # (matches the loki-memberlist headless service targetPort in the chart).
+      memberlistConfig = {
+        abort_if_cluster_join_fails = false
+        bind_port                   = 7946 # gossip port — must match loki-memberlist service
+        join_members                = []   # no peers; single-member cluster
+      }
+
+      # structuredConfig is deep-merged last over the chart-generated config.yaml.
+      # Without this, Loki's compiled default kvstore is Consul (localhost:8500),
+      # which is not deployed here. Each ring component needs an explicit override.
+      structuredConfig = {
+        ingester = {
+          lifecycler = {
+            ring = {
+              kvstore = { store = "memberlist" }
+            }
+          }
+        }
+        distributor = {
+          ring = {
+            kvstore = { store = "memberlist" }
+          }
+        }
+        ruler = {
+          ring = {
+            kvstore = { store = "memberlist" }
+          }
+        }
+      }
+
       storage = {
         type = "filesystem"
       }
