@@ -607,7 +607,7 @@ resource "helm_release" "grafana" {
                 title        = "Pod Not Ready"
                 condition    = "C"
                 for          = "5m"
-                noDataState  = "NoData"
+                noDataState  = "OK"
                 execErrState = "Error"
                 labels       = { severity = "warning" }
                 annotations = {
@@ -870,7 +870,7 @@ resource "helm_release" "grafana" {
                 title        = "PVC Low Space"
                 condition    = "C"
                 for          = "5m"
-                noDataState  = "NoData"
+                noDataState  = "OK"
                 execErrState = "Error"
                 labels       = { severity = "warning" }
                 annotations = {
@@ -979,7 +979,7 @@ resource "helm_release" "grafana" {
                 title        = "Node Not Ready"
                 condition    = "C"
                 for          = "2m"
-                noDataState  = "NoData"
+                noDataState  = "OK"
                 execErrState = "Error"
                 labels       = { severity = "critical" }
                 annotations = {
