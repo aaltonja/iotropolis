@@ -3,6 +3,7 @@
   community.docker.docker_image:
     name: "{{ cloudflared_image }}"
     source: pull
+  tags: cloudflared
 
 - name: Run cloudflared tunnel container
   community.docker.docker_container:
@@ -11,3 +12,4 @@
     restart_policy: always
     command: "tunnel --no-autoupdate run --token {{ cloudflared_tunnel_token }}"
     state: started
+  tags: cloudflared

@@ -65,7 +65,7 @@ All non-secret variables are in [`group_vars/all/vars.yml`](group_vars/all/vars.
 | `microk8s_addons` | `[dns, hostpath-storage, metrics-server]` | Addons to enable |
 | `microk8s_container_log_max_size` | `10Mi` | Max size per container log file before rotation |
 | `microk8s_container_log_max_files` | `5` | Max rotated log files kept per container (limits promtail memory at startup) |
-| `cloudflared_image` | `cloudflare/cloudflared:2025.1.0` | Docker image for the tunnel |
+| `cloudflared_image` | `cloudflare/cloudflared:2026.3.0` | Docker image for the tunnel |
 | `cloudflared_tunnel_token` | `{{ vault_cloudflared_tunnel_token }}` | Token from Cloudflare dashboard (vault) |
 
 ## Inventory
