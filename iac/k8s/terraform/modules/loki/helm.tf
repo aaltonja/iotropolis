@@ -1,4 +1,4 @@
-# Loki in SingleBinary (monolithic) mode — the right choice for a single-node homelab.
+# Loki in Monolithic mode — the right choice for a single-node homelab.
 # Distributed/microservices mode is for multi-node production clusters.
 #
 # Storage uses local filesystem (microk8s-hostpath PVC).
@@ -16,7 +16,9 @@ resource "helm_release" "loki" {
   timeout = 600
 
   values = [yamlencode({
-    deploymentMode = "SingleBinary"
+    # "SingleBinary" was renamed to "Monolithic" in chart 12.0.0 (grafana-community/helm-charts).
+    # .Values.singleBinary.* keys are unchanged.
+    deploymentMode = "Monolithic"
 
     loki = {
       auth_enabled = false
