@@ -140,14 +140,10 @@ resource "helm_release" "loki" {
 
     lokiCanary = { enabled = false }
 
-    # kiwigrid/k8s-sidecar 2.x uses Python 3.14 which strictly enforces CA cert keyUsage.
-    # MicroK8s self-signed CA lacks this extension, causing the rules sidecar to crash.
-    # Pin to 1.x (Python 3.12) until MicroK8s rotates its CA or the chart template
-    # correctly maps sidecar.rules.skipTlsVerify -> SKIP_TLS_VERIFY env var.
+    # MicroK8s self-signed CA lacks the keyUsage extension required by Python 3.13+.
+    # Disable strict X.509 verification so the sidecar can reach the k8s API.
     sidecar = {
-      image = {
-        tag = "1.30.3"
-      }
+      disableX509StrictVerification = true
     }
   })]
 }
