@@ -64,14 +64,15 @@ resource "helm_release" "grafana" {
   values = [yamlencode({
     adminPassword = var.admin_password
 
+    # Grafana 13 is more memory-hungry than previous versions — bumped to avoid OOM kills.
     resources = {
       requests = {
         cpu    = "50m"
-        memory = "128Mi"
+        memory = "150Mi"
       }
       limits = {
         cpu    = "200m"
-        memory = "256Mi"
+        memory = "384Mi"
       }
     }
 
@@ -142,24 +143,33 @@ resource "helm_release" "grafana" {
 
     # Dashboards downloaded from grafana.com on startup.
     # Requires outbound internet from the pod.
-    # Popular IDs: 1860 = Node Exporter Full, 6417 = Kubernetes Cluster Overview
     dashboards = {
       default = {
+        # Hardware metrics — CPU, memory, disk, network per node
         node-exporter-full = {
           gnetId     = 1860
           revision   = 37
           datasource = "Prometheus"
         }
-        kubernetes-cluster = {
-          gnetId     = 315
-          revision   = 3
-          datasource = "Prometheus"
-        }
+        # Blackbox exporter — endpoint availability and TLS cert status
         blackbox-exporter = {
           gnetId     = 7587
           revision   = 3
           datasource = "Prometheus"
         }
+        # Loki log explorer — search and browse logs from all pods
+        loki-logs = {
+          gnetId     = 13639
+          revision   = 2
+          datasource = "Loki"
+        }
+        # cert-manager — certificate issuance status and expiry countdown
+        cert-manager = {
+          gnetId     = 20842
+          revision   = 3
+          datasource = "Prometheus"
+        }
+
       }
     }
 
@@ -210,7 +220,9 @@ resource "helm_release" "grafana" {
         ]
       }
 
-      # Route all alerts to Telegram, grouped by alertname+namespace
+      # Routing tree:
+      #   default  → Telegram, repeat every 4h
+      #   critical → Telegram, repeat every 1h (faster re-notification for urgent issues)
       "policies.yaml" = {
         apiVersion = 1
         policies = [
@@ -221,6 +233,13 @@ resource "helm_release" "grafana" {
             group_wait      = "30s"
             group_interval  = "5m"
             repeat_interval = "4h"
+            routes = [
+              {
+                receiver        = "Telegram"
+                matchers        = ["severity=critical"]
+                repeat_interval = "1h"
+              }
+            ]
           }
         ]
       }
@@ -843,6 +862,169 @@ resource "helm_release" "grafana" {
                     }
                   }
                 ]
+              },
+              {
+                # Fires when a PVC has less than 15% space remaining.
+                # Covers Grafana, Home Assistant, Nextcloud, Zigbee2MQTT volumes.
+                uid          = "infra-pvc-low-space"
+                title        = "PVC Low Space"
+                condition    = "C"
+                for          = "5m"
+                noDataState  = "NoData"
+                execErrState = "Error"
+                labels       = { severity = "warning" }
+                annotations = {
+                  summary     = "PVC running low: {{ \"{{\" }} $labels.persistentvolumeclaim {{ \"}}\" }}"
+                  # $values.B.Value can be nil when a series has no data in the window;
+                  # use $values.B (string form) which is nil-safe and won't crash humanizePercentage.
+                  description = "{{ \"{{\" }} $values.B {{ \"}}\" }} free on PVC {{ \"{{\" }} $labels.persistentvolumeclaim {{ \"}}\" }} in namespace {{ \"{{\" }} $labels.namespace {{ \"}}\" }}"
+                }
+                data = [
+                  {
+                    refId             = "A"
+                    datasourceUid     = "prometheus"
+                    queryType         = ""
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId   = "A"
+                      expr    = "kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes"
+                      instant = true
+                      range   = false
+                    }
+                  },
+                  {
+                    refId             = "B"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "B"
+                      type       = "reduce"
+                      reducer    = "last"
+                      expression = "A"
+                    }
+                  },
+                  {
+                    refId             = "C"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "C"
+                      type       = "threshold"
+                      expression = "B"
+                      conditions = [{
+                        evaluator = { type = "lt", params = [0.15] }
+                        operator  = { type = "and" }
+                      }]
+                    }
+                  }
+                ]
+              },
+              {
+                # Node is reporting MemoryPressure — workloads may be evicted.
+                uid          = "infra-node-memory-pressure"
+                title        = "Node Memory Pressure"
+                condition    = "C"
+                for          = "0s"
+                noDataState  = "NoData"
+                execErrState = "Error"
+                labels       = { severity = "critical" }
+                annotations = {
+                  summary     = "Node {{ \"{{\" }} $labels.node {{ \"}}\" }} has memory pressure"
+                  description = "The node is reporting MemoryPressure — it is running low on memory and workloads may be evicted"
+                }
+                data = [
+                  {
+                    refId             = "A"
+                    datasourceUid     = "prometheus"
+                    queryType         = ""
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId   = "A"
+                      expr    = "kube_node_status_condition{condition=\"MemoryPressure\",status=\"true\"}"
+                      instant = true
+                      range   = false
+                    }
+                  },
+                  {
+                    refId             = "B"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "B"
+                      type       = "reduce"
+                      reducer    = "last"
+                      expression = "A"
+                    }
+                  },
+                  {
+                    refId             = "C"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "C"
+                      type       = "threshold"
+                      expression = "B"
+                      conditions = [{
+                        evaluator = { type = "gt", params = [0] }
+                        operator  = { type = "and" }
+                      }]
+                    }
+                  }
+                ]
+              },
+              {
+                # Covers full node failure (distinct from individual pod-not-ready).
+                # 2m grace period avoids noise during rolling restarts.
+                uid          = "infra-node-not-ready"
+                title        = "Node Not Ready"
+                condition    = "C"
+                for          = "2m"
+                noDataState  = "NoData"
+                execErrState = "Error"
+                labels       = { severity = "critical" }
+                annotations = {
+                  summary     = "Node {{ \"{{\" }} $labels.node {{ \"}}\" }} is not ready"
+                  description = "Node {{ \"{{\" }} $labels.node {{ \"}}\" }} has been in NotReady state for over 2 minutes"
+                }
+                data = [
+                  {
+                    refId             = "A"
+                    datasourceUid     = "prometheus"
+                    queryType         = ""
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId   = "A"
+                      expr    = "kube_node_status_condition{condition=\"Ready\",status=\"true\"} == 0"
+                      instant = true
+                      range   = false
+                    }
+                  },
+                  {
+                    refId             = "B"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "B"
+                      type       = "reduce"
+                      reducer    = "last"
+                      expression = "A"
+                    }
+                  },
+                  {
+                    refId             = "C"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "C"
+                      type       = "threshold"
+                      expression = "B"
+                      conditions = [{
+                        evaluator = { type = "gt", params = [0] }
+                        operator  = { type = "and" }
+                      }]
+                    }
+                  }
+                ]
               }
             ]
           }
@@ -861,6 +1043,17 @@ resource "helm_release" "grafana" {
       }
       "auth.anonymous" = {
         enabled = false
+      }
+      # Disable phone-home telemetry and update checks — good practice for
+      # self-hosted instances that should not reach out to grafana.com.
+      analytics = {
+        reporting_enabled = false
+        check_for_updates = false
+      }
+      # Disable the external snapshot service (snapshots.raintank.io).
+      # Snapshots should stay within the self-hosted environment.
+      snapshots = {
+        external_enabled = false
       }
     }
   })]
