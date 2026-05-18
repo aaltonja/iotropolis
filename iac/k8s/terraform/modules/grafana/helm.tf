@@ -768,7 +768,7 @@ resource "helm_release" "grafana" {
                 labels       = { severity = "warning" }
                 annotations = {
                   summary     = "Slow response from {{ \"{{\" }} $labels.instance {{ \"}}\" }}"
-                  description = "Response time is {{ \"{{\" }} $values.B.Value | humanizeDuration {{ \"}}\" }} (threshold: 3s) — endpoint has been slow for 5 minutes"
+                  description = "Response time is {{ \"{{\" }} $values.B.Value | humanizeDuration {{ \"}}\" }} (threshold: 5s) — endpoint has been slow for 5 minutes"
                 }
                 data = [
                   {
@@ -803,7 +803,7 @@ resource "helm_release" "grafana" {
                       type       = "threshold"
                       expression = "B"
                       conditions = [{
-                        evaluator = { type = "gt", params = [3] }
+                        evaluator = { type = "gt", params = [5] }
                         operator  = { type = "and" }
                       }]
                     }
