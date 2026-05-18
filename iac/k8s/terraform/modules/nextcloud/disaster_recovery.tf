@@ -1,3 +1,49 @@
+resource "kubernetes_service_account_v1" "backup" {
+  metadata {
+    name      = "nextcloud-backup"
+    namespace = var.namespace
+  }
+}
+
+# Allows the backup pod to kubectl exec into nextcloud-db-0 for pg_dump
+resource "kubernetes_role_v1" "backup" {
+  metadata {
+    name      = "nextcloud-backup"
+    namespace = var.namespace
+  }
+
+  rule {
+    api_groups = [""]
+    resources  = ["pods"]
+    verbs      = ["get", "list"]
+  }
+
+  rule {
+    api_groups = [""]
+    resources  = ["pods/exec"]
+    verbs      = ["create"]
+  }
+}
+
+resource "kubernetes_role_binding_v1" "backup" {
+  metadata {
+    name      = "nextcloud-backup"
+    namespace = var.namespace
+  }
+
+  role_ref {
+    api_group = "rbac.authorization.k8s.io"
+    kind      = "Role"
+    name      = kubernetes_role_v1.backup.metadata.0.name
+  }
+
+  subject {
+    kind      = "ServiceAccount"
+    name      = kubernetes_service_account_v1.backup.metadata.0.name
+    namespace = var.namespace
+  }
+}
+
 resource "kubernetes_secret" "nextcloud_backup_secrets" {
   metadata {
     name      = "nextcloud-backup-secrets"
@@ -45,7 +91,8 @@ resource "kubernetes_cron_job_v1" "nextcloud_backup" {
         template {
           metadata {}
           spec {
-            restart_policy = "OnFailure"
+            restart_policy       = "OnFailure"
+            service_account_name = kubernetes_service_account_v1.backup.metadata.0.name
             container {
               name              = "nextcloud-backup"
               image             = "ghcr.io/aaltonja/iotropolis/cron-jobs:${var.backup_image_tag}"
@@ -157,7 +204,8 @@ resource "kubernetes_cron_job_v1" "nextcloud_db_backup" {
         template {
           metadata {}
           spec {
-            restart_policy = "OnFailure"
+            restart_policy       = "OnFailure"
+            service_account_name = kubernetes_service_account_v1.backup.metadata.0.name
             container {
               name              = "nextcloud-db-backup"
               image             = "ghcr.io/aaltonja/iotropolis/cron-jobs:${var.backup_image_tag}"
