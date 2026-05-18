@@ -133,6 +133,31 @@ resource "helm_release" "nextcloud" {
     nodeSelector = {
       "kubernetes.io/arch" = "arm64"
     }
+
+    # Default timeout (5s) is too tight for PHP on a Pi — background cron jobs
+    # and garbage collection can make /status.php slow enough to fail the probe,
+    # causing unnecessary restarts. Raising timeout to 10s and failureThreshold
+    # to 5 gives ~50s grace before the kubelet intervenes.
+    livenessProbe = {
+      httpGet = {
+        path = "/status.php"
+        port = 80
+      }
+      initialDelaySeconds = 10
+      periodSeconds       = 10
+      timeoutSeconds      = 10
+      failureThreshold    = 5
+    }
+    readinessProbe = {
+      httpGet = {
+        path = "/status.php"
+        port = 80
+      }
+      initialDelaySeconds = 10
+      periodSeconds       = 10
+      timeoutSeconds      = 10
+      failureThreshold    = 5
+    }
   })]
 
   depends_on = [
