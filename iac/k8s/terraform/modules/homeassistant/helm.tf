@@ -68,7 +68,7 @@ resource "helm_release" "hass" {
         }
         limits = {
           cpu    = "500m"
-          memory = "512Mi"
+          memory = "768Mi"
         }
       }
     }
