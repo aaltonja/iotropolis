@@ -162,7 +162,7 @@ resource "kubernetes_cron_job_v1" "nextcloud_backup" {
               name = "backup-export-script"
               config_map {
                 name         = kubernetes_config_map_v1.nextcloud_backup_script.metadata.0.name
-                default_mode = "0744"
+                default_mode = "0755"
               }
             }
           }
@@ -252,7 +252,7 @@ resource "kubernetes_cron_job_v1" "nextcloud_db_backup" {
               name = "postgres-backup-script"
               config_map {
                 name         = kubernetes_config_map_v1.nextcloud_db_backup_script.metadata.0.name
-                default_mode = "0744"
+                default_mode = "0755"
               }
             }
           }
