@@ -22,12 +22,12 @@ resource "helm_release" "promtail" {
 
     resources = {
       requests = {
-        cpu    = "10m"
-        memory = "64Mi"
+        cpu    = "50m"
+        memory = "128Mi"
       }
       limits = {
-        cpu    = "100m"
-        memory = "128Mi"
+        cpu    = "300m"
+        memory = "256Mi"
       }
     }
   })]
