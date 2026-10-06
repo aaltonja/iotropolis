@@ -84,6 +84,15 @@ All alerts are routed to Telegram via a provisioned Grafana contact point with a
 | `Pod Error Logs` | > 5 error/exception lines in 5m |
 | `Pod Fatal/Panic Logs` | Any fatal/panic log line |
 
+## Home Assistant — manual settings
+
+Home Assistant no longer reads HTTP settings from `configuration.yaml`; they live in its own storage on the PVC and are not managed by Terraform. After a fresh install or PVC loss, set them again in the UI under **Settings** > **System** > **Network**:
+
+- Reverse proxy: `use_x_forwarded_for` enabled
+- Trusted proxies: the ingress-nginx pod network (microk8s default `10.1.0.0/16`)
+
+Without these, requests via `https://hass.<root_domain>` fail with `400 Bad Request`.
+
 ## Modules
 
 | Module | Namespace | Description |

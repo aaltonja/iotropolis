@@ -57,7 +57,6 @@ resource "helm_release" "hass" {
 
       configuration = {
         enabled        = true
-        force_init     = true
         templateConfig = templatefile("${path.module}/configuration.yaml", {})
       }
 
