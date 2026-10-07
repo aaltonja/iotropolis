@@ -120,7 +120,7 @@
     - name: Flush unit reload before starting timer
       ansible.builtin.meta: flush_handlers
 
-    - name: Enable daily observer timer
+    - name: Enable observer timer
       ansible.builtin.systemd_service:
         name: node-observer.timer
         enabled: true

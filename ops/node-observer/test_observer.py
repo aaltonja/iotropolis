@@ -15,6 +15,43 @@ import review
 
 
 class CollectorTests(unittest.TestCase):
+    def test_events_exclude_free_text_unknown_reasons_and_old_events(self):
+        now = datetime.datetime.now(datetime.timezone.utc)
+        recent = now.isoformat()
+        event = {
+            "metadata": {"namespace": "test", "creationTimestamp": recent, "annotations": {"secret": "TOKEN"}},
+            "type": "Warning", "reason": "FailedMount", "message": "TOKEN",
+            "involvedObject": {"kind": "Pod", "name": "app", "fieldPath": "TOKEN"},
+            "count": 2, "lastTimestamp": recent,
+        }
+        unknown = dict(event, reason="TOKEN")
+        old = dict(event, lastTimestamp=(now - datetime.timedelta(hours=25)).isoformat())
+        normal = dict(event, type="Normal")
+        result = collect.events({"items": [event, unknown, old, normal]}, now)
+        self.assertEqual(result["available_count"], 2)
+        self.assertEqual(result["items"][1]["reason"], "Other")
+        self.assertNotIn("TOKEN", json.dumps(result))
+        result = collect.events({"items": [event] * 201}, now)
+        self.assertTrue(result["truncated"])
+        self.assertEqual(len(result["items"]), 200)
+
+    def test_workloads_and_pvcs_exclude_messages_templates_and_volume_details(self):
+        item = {
+            "kind": "Deployment", "metadata": {"namespace": "test", "name": "app", "generation": 2},
+            "spec": {
+                "replicas": 2, "template": {"secret": "TOKEN"}, "volumeName": "TOKEN",
+                "resources": {"requests": {"storage": "1Gi"}},
+            },
+            "status": {
+                "readyReplicas": 1, "message": "TOKEN", "phase": "Bound",
+                "conditions": [{"type": "Available", "status": "False", "message": "TOKEN"}],
+            },
+        }
+        self.assertEqual(collect.workloads({"items": [item]})[0]["status"]["readyReplicas"], 1)
+        self.assertEqual(collect.volumes({"items": [item]})[0]["requested_storage"], "1Gi")
+        self.assertNotIn("TOKEN", json.dumps(collect.workloads({"items": [item]})))
+        self.assertNotIn("TOKEN", json.dumps(collect.volumes({"items": [item]})))
+
     def test_node_health_preserves_capacity_pressure_and_versions_only(self):
         result = collect.nodes({"items": [{
             "metadata": {"name": "pi", "annotations": {"token": "TOKEN"}},
@@ -79,6 +116,26 @@ class CollectorTests(unittest.TestCase):
         self.assertNotIn("TOKEN", json.dumps(snapshot))
         self.assertIn("sum(1 - up)", collect.QUERIES.values())
 
+    def test_collector_uses_structured_reads_only_and_wires_new_sections(self):
+        def respond(arguments):
+            if "--raw" in arguments:
+                return {"status": "success", "data": {"resultType": "vector", "result": [{
+                    "metric": {}, "value": [123, "1"],
+                }]}}
+            return {"items": []}
+
+        with patch.object(collect, "command_json", side_effect=respond) as reader, patch.object(
+            collect.Path, "read_text", return_value="40000"
+        ):
+            snapshot = collect.collect("http:prometheus-server:80")
+        self.assertEqual(snapshot["errors"], {})
+        self.assertEqual(snapshot["sections"]["warning_events"]["items"], [])
+        self.assertEqual(snapshot["sections"]["workloads"], [])
+        self.assertEqual(snapshot["sections"]["persistent_volume_claims"], [])
+        for call in reader.call_args_list:
+            self.assertEqual(call.args[0][3], "get")
+            self.assertNotIn("logs", call.args[0])
+
 
 class ReviewerTests(unittest.TestCase):
     def setUp(self):
@@ -94,11 +151,13 @@ class ReviewerTests(unittest.TestCase):
             "summary": "Healthy",
             "findings": [],
             "proposal": None,
+            "maintenance": {"priority_actions": [], "follow_up": []},
         }
         self.commands = []
         self.agent_environments = []
         self.open_prs = []
         self.propose = False
+        self.agent_context = {}
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -129,6 +188,9 @@ class ReviewerTests(unittest.TestCase):
             self.assertFalse((cwd / ".mcp.json").exists())
             self.assertFalse((cwd / "os/ansible/group_vars/all/vault.yml").exists())
             self.assertIn("--available-tools", arguments)
+            for name in ("previous-reports", "pr-follow-up", "repository"):
+                self.assertTrue((cwd / "context" / f"{name}.json").is_file())
+                self.agent_context[name] = json.loads((cwd / "context" / f"{name}.json").read_text())
             self.assertEqual(arguments[arguments.index("--deny-tool") + 1], "shell")
             if self.propose:
                 (cwd / "README.md").write_text("updated docs\n")
@@ -167,7 +229,69 @@ class ReviewerTests(unittest.TestCase):
                 "title": "Tune resources", "body": "Evidence and rollback",
                 "finding_ids": ["resource-issue"],
             },
+            "maintenance": {"priority_actions": ["Review resources"], "follow_up": []},
         }
+
+    def test_prior_findings_require_current_evidence_and_complete_follow_up(self):
+        previous = [{"report": {"findings": [{"id": "restarts"}]}}]
+        with self.assertRaisesRegex(ValueError, "every prior finding"):
+            review.validate_report(self.report, self.snapshot, previous)
+        item = {
+            "finding_id": "restarts", "status": "resolved",
+            "assessment": "No recent restarts", "evidence": [],
+        }
+        self.report["maintenance"]["follow_up"] = [item]
+        with self.assertRaisesRegex(ValueError, "require current evidence"):
+            review.validate_report(self.report, self.snapshot, previous)
+        item["evidence"] = ["pods"]
+        review.validate_report(self.report, self.snapshot, previous)
+        item["status"] = "unknown"
+        item["evidence"] = []
+        review.validate_report(self.report, self.snapshot, previous)
+        item["finding_id"] = "invented"
+        with self.assertRaisesRegex(ValueError, "unique prior finding"):
+            review.validate_report(self.report, self.snapshot, previous)
+
+    def test_review_passes_legacy_findings_to_agent_and_persists_maintenance_digest(self):
+        old = self.root / "state/reports/20261007T180154606588Z"
+        old.mkdir(parents=True)
+        prior = {
+            "summary": "Historical restarts",
+            "findings": [{
+                "id": "restarts", "severity": "warning", "observation": "100 lifetime restarts",
+                "recommendation": "Check recent churn", "evidence": ["pods"],
+            }],
+            "proposal": None,
+        }
+        (old / "report.json").write_text(json.dumps(prior))
+        self.report["maintenance"]["follow_up"] = [{
+            "finding_id": "restarts", "status": "unknown", "evidence": [],
+            "assessment": "Need the recent restart metric; lifetime total alone is insufficient",
+        }]
+        self.execute()
+        self.assertEqual(self.agent_context["previous-reports"][0]["report"], prior)
+        self.assertEqual(self.agent_context["pr-follow-up"], [])
+        saved = sorted((self.root / "state/reports").glob("*/report.json"))[-1]
+        self.assertEqual(json.loads(saved.read_text())["maintenance"], self.report["maintenance"])
+        self.assertTrue((saved.parent / "repository.json").exists())
+
+    def test_previous_reports_support_legacy_reports_and_track_pr_state(self):
+        output = self.root / "reports/20261007T182012409687Z"
+        output.mkdir(parents=True)
+        (output / "report.json").write_text(json.dumps(self.report))
+        url = "https://github.com/aaltonja/iotropolis/pull/1"
+        (output / "pr-url.txt").write_text(url)
+        previous = review.previous_reports(self.root)
+        self.assertIsNone(previous[0]["repository"])
+        with patch.object(review, "run", return_value=json.dumps({
+            "state": "MERGED", "mergeCommit": {"oid": "abc"},
+        })) as runner:
+            result = review.pr_follow_up(previous, "aaltonja/iotropolis", {})
+        self.assertEqual(result[0]["state"], "MERGED")
+        self.assertEqual(runner.call_args.args[0][3], "1")
+        previous[0]["pr_url"] = "https://github.com/other/repo/pull/1"
+        with self.assertRaisesRegex(ValueError, "does not belong"):
+            review.pr_follow_up(previous, "aaltonja/iotropolis", {})
 
     def test_healthy_run_saves_report_without_git_push(self):
         self.execute()

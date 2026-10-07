@@ -1,15 +1,20 @@
 # Node observer
 
-Daily, repo-owned Raspberry Pi / MicroK8s review using GitHub Copilot CLI.
+Weekly, repo-owned Raspberry Pi / MicroK8s review using GitHub Copilot CLI.
 Runs **on the Pi**, independent of your Mac. Prometheus/Grafana/Telegram remain
 the continuous monitoring and alerting system; this is a periodic improvement
-review, not incident remediation.
+maintenance review, not incident remediation. Raw logs remain excluded.
 
 ## Architecture
 
 1. A fixed, root-owned collector reads host temperature/load/disk, allowlisted
-   Kubernetes node/pod fields, and nine Prometheus instant queries with 24h
-   usage/restart aggregates and a 7d disk forecast.
+   Kubernetes node/pod fields, controller/Job/CronJob status, PVC binding,
+   structured warning event metadata from the last 24h, and nine Prometheus
+   instant queries with 24h usage/restart aggregates and a 7d disk forecast.
+   Event messages/notes are never copied; only known reason codes are retained
+   (unknown reasons become `Other`). At most 200 recent warnings are included,
+   with an explicit truncation flag. Kubernetes event retention may be shorter
+   than 24h; event counts are cumulative, not counts within that window.
 2. A separate `node-observer` user runs the review, without sudo, Docker or
    MicroK8s group membership. Systemd hides live cluster credentials and makes
    the filesystem read-only except its own state directory.
@@ -24,6 +29,35 @@ review, not incident remediation.
 5. The wrapper (not the model) commits, pushes a unique `node-observer/` branch
    and creates **one draft PR**. An existing open observer PR blocks another.
    Partial telemetry blocks publication, but still permits a report.
+
+## Maintenance insights (without logs)
+
+The review correlates readiness, recent restarts, structured warning events,
+resource use, storage binding and scheduled-job status with repository intent.
+Pod identity and creation/start times help distinguish lifetime restart totals
+from current incidents. A replacement pod or a merged PR is not proof of recovery.
+
+Each `report.json` includes:
+
+- `summary`: current health and telemetry limitations.
+- `findings`: evidence-backed observations with stable IDs and recommendations.
+- `maintenance.priority_actions`: prioritized steps for a human maintainer.
+- `maintenance.follow_up`: an ongoing/improving/resolved/unknown assessment for
+  every distinct finding in up to seven previous reports, using current evidence.
+- `proposal`: a draft-PR proposal or `null`.
+
+The agent receives prior reports as well as snapshots. The wrapper retrieves
+the current state of previously published observer PRs, and records the base
+commit in `repository.json` for each run. Old reports without commit metadata
+remain usable. PR merge status is not a deployment record: follow-up must check
+observed behavior and explicitly retain uncertainty about whether a fix ran.
+The history window is bounded by report retention, not permanent issue tracking.
+Failure to read historical data or fetch PR status fails the run visibly.
+
+No new Grafana credentials, log access or remediation privileges are introduced.
+Actual Grafana alert history and Telegram delivery are not collected. The agent
+can assess metrics and configured rules but must not claim to have checked
+notifications. Successful backup jobs do not prove restore readiness.
 
 The wrapper never applies configuration, merges PRs, or executes agent-produced
 code. Only `git diff --check` runs automatically; review IaC, run validation and
@@ -70,7 +104,13 @@ Linux ARM64 Copilot CLI release.
    and may create drafts. Enabling the timer permits scheduled/catch-up runs;
    do not enable it until you are ready for that.
 
-Default schedule: 06:00 Europe/Helsinki daily, with up to 15 minutes jitter.
+Default schedule: Mondays at 06:00 Europe/Helsinki, with up to 15 minutes jitter.
+This reduces Copilot usage to about four or five scheduled reviews per month;
+credit consumption per review varies, so this does not guarantee Free-plan
+coverage. Manual reviews consume additional credits.
+Metrics and warning events still cover the preceding 24h, not a full week.
+Weekly reviews may miss intervening incidents; continuous Grafana alerts remain
+essential, and retained Kubernetes events may cover even less than 24h.
 `Persistent=true` catches up one missed run after boot, not every missed day.
 No VS Code automation registration or running Mac is required.
 
@@ -81,6 +121,12 @@ No VS Code automation registration or running Mac is required.
   Keep fourteen completed runs; up to seven prior snapshots provide context.
   Failed runs are retained for diagnosis and count toward retention on the next
   successful run. Check the systemd journal for failures; they are not suppressed.
+  The report is the maintenance digest; no extra notification channel is installed.
+  Inspect the latest completed report on the Pi:
+  ```bash
+  latest=$(sudo find /var/lib/node-observer/reports -mindepth 2 -maxdepth 2 -name report.json | sort | tail -1)
+  if [ -n "$latest" ]; then sudo python3 -m json.tool "$latest"; else echo "No completed report yet"; fi
+  ```
 - The collector records unavailable sections explicitly. Fresh installations,
   absent cAdvisor/thermal metrics or insufficient Prometheus history can cause
   report-only runs. Restore telemetry before expecting automatic proposals.
@@ -120,3 +166,8 @@ Tests exercise sanitized collection, missing/non-finite metrics, credential
 separation, report validation, forbidden edits, stale/partial snapshots,
 deduplication and deterministic draft-only publication using mocked GitHub and
 Copilot calls. They do not contact the Pi, GitHub or a model.
+
+After merging these changes into the configured base branch, redeploy the tagged
+role to update the collector/runner and the 16-minute collector timeout. The
+profile is loaded from GitHub on each run. These updates must ship together:
+the runner now requires the profile's `maintenance` report fields.

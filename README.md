@@ -9,7 +9,7 @@ iotropolis/
   .mcp.json             # Shared GitHub MCP server configuration
   .github/agents/       # Repo-owned Copilot agent profiles
   ops/
-    node-observer/      # Pi-hosted daily review and draft PR pipeline
+    node-observer/      # Pi-hosted weekly review and draft PR pipeline
   os/
     install.sh          # Legacy manual reference runbook (superseded by Ansible)
     ansible/            # Automated node provisioning — see os/ansible/README.md
@@ -32,7 +32,8 @@ iotropolis/
 The shared GitHub MCP configuration contains no credentials. Authenticate the server in your editor with an account that can access this repository; a working `gh` CLI login does not imply that the MCP server has the same access.
 
 The opt-in node observer runs independently of your local machine, compares
-sanitized health observations with tracked configuration, and may open an
+sanitized health observations with tracked configuration, follows up on prior
+findings and PRs without reading raw logs, and may open an
 evidence-backed draft PR. It never applies changes or merges PRs. Its agent,
 scripts, schedule and Ansible deployment live in this repo; recovery still
 requires SSH access and the encrypted vault's password.
