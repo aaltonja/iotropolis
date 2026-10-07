@@ -50,7 +50,7 @@ ansible-playbook -i inventory.yml playbook.yml --tags microk8s --ask-vault-pass
 | `microk8s` | Installs MicroK8s via snap, enables addons, configures UFW firewall rules |
 | `zsh` | Sets ZSH as default shell, installs oh-my-zsh, configures theme and plugins, adds `kubectl` alias |
 | `cloudflared` | Runs `cloudflared` as a named Docker container with `restart=always` |
-| `node_observer` | Opt-in daily Pi-hosted Copilot review of sanitized health data; opens draft PRs, never applies live changes. See [setup and recovery](../../ops/node-observer/README.md) |
+| `node_observer` | Opt-in weekly Pi-hosted maintenance review of sanitized metrics, structured events and workload status with finding/PR follow-up; no raw logs or live changes. See [setup and recovery](../../ops/node-observer/README.md) |
 
 ## Configuration
 
@@ -71,7 +71,7 @@ All non-secret variables are in [`group_vars/all/vars.yml`](group_vars/all/vars.
 | `node_observer_enabled` | `false` | Deploy/enable the observer; setting false stops an existing deployment |
 | `node_observer_repository` | `aaltonja/iotropolis` | GitHub repository to review and propose changes to |
 | `node_observer_base_branch` | `main` | Base branch containing the merged agent profile and configuration |
-| `node_observer_calendar` | `*-*-* 06:00:00 Europe/Helsinki` | systemd calendar schedule; daily with up to 15m jitter |
+| `node_observer_calendar` | `Mon *-*-* 06:00:00 Europe/Helsinki` | systemd calendar schedule; Mondays with up to 15m jitter to conserve Copilot credits |
 | `node_observer_prometheus_service` | `http:prometheus-server:80` | Kubernetes API proxy Service identifier in the `monitoring` namespace |
 | `node_observer_copilot_version` | `v1.0.92` | Pinned Linux ARM64 Copilot CLI release |
 | `node_observer_copilot_sha256` | See `vars.yml` | SHA-256 of the pinned Linux ARM64 archive; update with the version |

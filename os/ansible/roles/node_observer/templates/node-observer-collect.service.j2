@@ -8,5 +8,5 @@ User=root
 Group=node-observer
 UMask=0027
 ExecStart=/usr/bin/python3 /opt/node-observer/collect.py --output /var/lib/node-observer-input/snapshot.json --prometheus-service {{ node_observer_prometheus_service | quote }}
-TimeoutStartSec=12min
+TimeoutStartSec=16min
 CPUWeight=10

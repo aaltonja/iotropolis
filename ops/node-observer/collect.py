@@ -25,6 +25,90 @@ QUERIES = {
     "scrape_targets_down": "sum(1 - up)",
 }
 
+EVENT_REASONS = {
+    "BackOff", "Failed", "FailedScheduling", "FailedMount", "FailedAttachVolume",
+    "Unhealthy", "Killing", "Evicted", "NodeNotReady", "NodeReady",
+    "SystemOOM", "OOMKilling", "FailedCreate", "FailedBinding",
+    "ProvisioningFailed", "FailedGetResourceMetric", "FailedComputeMetricsReplicas",
+}
+
+
+def events(data, now):
+    output = []
+    for item in data["items"]:
+        timestamp = (
+            item.get("series", {}).get("lastObservedTime")
+            or item.get("lastTimestamp") or item.get("eventTime")
+            or item["metadata"].get("creationTimestamp")
+        )
+        if not timestamp:
+            raise ValueError("Event is missing an observation timestamp")
+        observed = datetime.datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+        if not datetime.timedelta(0) <= now - observed <= datetime.timedelta(hours=24):
+            continue
+        if item.get("type") != "Warning":
+            continue
+        involved = item.get("involvedObject", {})
+        output.append({
+            "namespace": item["metadata"].get("namespace"),
+            "object_kind": involved.get("kind"),
+            "object_name": involved.get("name"),
+            "reason": item.get("reason") if item.get("reason") in EVENT_REASONS else "Other",
+            "count": item.get("series", {}).get("count", item.get("count", 1)),
+            "last_observed_at": timestamp,
+        })
+    output.sort(
+        key=lambda event: datetime.datetime.fromisoformat(event["last_observed_at"].replace("Z", "+00:00")),
+        reverse=True,
+    )
+    return {
+        "window_hours": 24, "available_count": len(output),
+        "truncated": len(output) > 200, "items": output[:200],
+    }
+
+
+def workloads(data):
+    output = []
+    for item in data["items"]:
+        status = item.get("status", {})
+        output.append({
+            "kind": item["kind"],
+            "namespace": item["metadata"]["namespace"],
+            "name": item["metadata"]["name"],
+            "generation": item["metadata"].get("generation"),
+            "desired_replicas": item.get("spec", {}).get("replicas"),
+            "schedule": item.get("spec", {}).get("schedule") if item["kind"] == "CronJob" else None,
+            "suspended": item.get("spec", {}).get("suspend"),
+            "status": {
+                key: status[key] for key in (
+                    "observedGeneration", "replicas", "readyReplicas", "availableReplicas",
+                    "updatedReplicas", "desiredNumberScheduled", "numberReady",
+                    "numberUnavailable", "active", "failed", "succeeded",
+                    "lastScheduleTime", "lastSuccessfulTime",
+                    "startTime", "completionTime",
+                ) if key in status
+            },
+            "conditions": [
+                {"type": condition["type"], "status": condition["status"]}
+                for condition in status.get("conditions", [])
+            ],
+        })
+    return output
+
+
+def volumes(data):
+    return [
+        {
+            "namespace": item["metadata"]["namespace"],
+            "name": item["metadata"]["name"],
+            "phase": item.get("status", {}).get("phase"),
+            "storage_class": item["spec"].get("storageClassName"),
+            "requested_storage": item["spec"].get("resources", {}).get("requests", {}).get("storage"),
+            "capacity": item.get("status", {}).get("capacity", {}).get("storage"),
+        }
+        for item in data["items"]
+    ]
+
 
 def command_json(arguments):
     result = subprocess.run(
@@ -79,6 +163,9 @@ def pods(data):
         output.append({
             "namespace": item["metadata"]["namespace"],
             "name": item["metadata"]["name"],
+            "uid": item["metadata"].get("uid"),
+            "created_at": item["metadata"].get("creationTimestamp"),
+            "started_at": item["status"].get("startTime"),
             "phase": item["status"].get("phase"),
             "node": item["spec"].get("nodeName"),
             "containers": containers,
@@ -128,6 +215,15 @@ def collect(service):
     kubectl = ["/snap/bin/microk8s", "kubectl", "--request-timeout=45s"]
     section("nodes", lambda: nodes(command_json(kubectl + ["get", "nodes", "-o", "json"])))
     section("pods", lambda: pods(command_json(kubectl + ["get", "pods", "-A", "-o", "json"])))
+    section("warning_events", lambda: events(command_json(
+        kubectl + ["get", "events", "-A", "--field-selector=type=Warning", "-o", "json"]
+    ), datetime.datetime.now(datetime.timezone.utc)))
+    section("workloads", lambda: workloads(command_json(
+        kubectl + ["get", "deployments,statefulsets,daemonsets,jobs,cronjobs", "-A", "-o", "json"]
+    )))
+    section("persistent_volume_claims", lambda: volumes(command_json(
+        kubectl + ["get", "pvc", "-A", "-o", "json"]
+    )))
     section("host_disk", lambda: dict(zip(
         ("total_bytes", "used_bytes", "free_bytes"), shutil.disk_usage("/")
     )))
