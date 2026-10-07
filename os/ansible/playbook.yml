@@ -9,3 +9,5 @@
     - microk8s
     - zsh
     - cloudflared
+    - role: node_observer
+      tags: node_observer
