@@ -1,3 +1,4 @@
+import argparse
 import io
 import json
 import os
@@ -12,6 +13,26 @@ import notify
 
 
 class NotificationTests(unittest.TestCase):
+    def test_handler_instance_keeps_trigger_sources_separate(self):
+        self.assertEqual(notify.stage_name("review-success-node-observer.service"), "review")
+        self.assertEqual(notify.stage_name("review-failure-node-observer.service"), "review")
+        self.assertEqual(notify.stage_name("review-node-observer.service"), "review")
+        self.assertEqual(notify.stage_name("collector-node-observer-collect.service"), "collector")
+        with self.assertRaises(argparse.ArgumentTypeError):
+            notify.stage_name("unrelated")
+
+    def test_success_and_failure_have_distinct_systemd_handlers(self):
+        template = (
+            Path(__file__).resolve().parents[2]
+            / "os/ansible/roles/node_observer/templates/node-observer.service.j2"
+        ).read_text()
+        handlers = {
+            line.split("=", 1)[0]: line.split("=", 1)[1]
+            for line in template.splitlines()
+            if line.startswith(("OnSuccess=", "OnFailure="))
+        }
+        self.assertNotEqual(handlers["OnSuccess"], handlers["OnFailure"])
+
     def test_digest_does_not_include_ai_text_or_internal_data(self):
         outcome = {
             "finding_count": 2, "partial": False,
@@ -78,7 +99,7 @@ class NotificationTests(unittest.TestCase):
             receipt.parent.mkdir()
             receipt.write_text(json.dumps({"finding_count": 3, "partial": False, "pr_url": None}))
             with patch.dict(os.environ, {
-                "INVOCATION_ID": invocation, "SERVICE_RESULT": "success",
+                "MONITOR_INVOCATION_ID": invocation, "MONITOR_SERVICE_RESULT": "success",
                 "CREDENTIALS_DIRECTORY": temporary,
             }), patch("sys.argv", ["notify.py", "--stage", "review", "--state", temporary]), patch.object(
                 notify, "send"
@@ -88,7 +109,7 @@ class NotificationTests(unittest.TestCase):
             self.assertFalse(receipt.exists())
 
     def test_successful_collection_does_not_send_duplicate_notification(self):
-        with patch.dict(os.environ, {"SERVICE_RESULT": "success"}), patch(
+        with patch.dict(os.environ, {"MONITOR_SERVICE_RESULT": "success"}), patch(
             "sys.argv", ["notify.py", "--stage", "collector"]
         ), patch.object(notify, "send") as sender:
             notify.main()
@@ -100,7 +121,7 @@ class NotificationTests(unittest.TestCase):
             receipt.parent.mkdir()
             receipt.write_text(json.dumps({"finding_count": 0, "partial": False, "pr_url": None}))
             with patch.dict(os.environ, {
-                "INVOCATION_ID": "b" * 32, "SERVICE_RESULT": "success",
+                "MONITOR_INVOCATION_ID": "b" * 32, "MONITOR_SERVICE_RESULT": "success",
                 "CREDENTIALS_DIRECTORY": temporary,
             }), patch("sys.argv", ["notify.py", "--stage", "review", "--state", temporary]), patch.object(
                 notify, "send", side_effect=RuntimeError("secret")

@@ -138,6 +138,7 @@
         - node-observer-collect.service
         - node-observer.service
         - node-observer.timer
+        - node-observer-notify@.service
       notify: Reload observer systemd units
 
     - name: Flush unit reload before starting timer

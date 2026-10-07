@@ -1,17 +1,15 @@
 [Unit]
 Description=Collect sanitized Raspberry Pi and MicroK8s health
 After=snap.microk8s.daemon-kubelite.service
+{% if node_observer_telegram_enabled | bool %}
+OnFailure=node-observer-notify@collector-%n.service
+{% endif %}
 
 [Service]
 Type=oneshot
 User=root
 Group=node-observer
 UMask=0027
-{% if node_observer_telegram_enabled | bool %}
-LoadCredential=telegram-token:/etc/node-observer/telegram-token
-LoadCredential=telegram-chat-id:/etc/node-observer/telegram-chat-id
-ExecStopPost=/usr/bin/python3 /opt/node-observer/notify.py --stage collector
-{% endif %}
 ExecStart=/usr/bin/python3 /opt/node-observer/collect.py --output /var/lib/node-observer-input/snapshot.json --prometheus-service {{ node_observer_prometheus_service | quote }}
 TimeoutStartSec=16min
 CPUWeight=10

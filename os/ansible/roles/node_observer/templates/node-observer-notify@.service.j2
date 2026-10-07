@@ -1,0 +1,26 @@
+[Unit]
+Description=Notify Telegram about node observer %i outcome
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=node-observer
+Group=node-observer
+LoadCredential=telegram-token:/etc/node-observer/telegram-token
+LoadCredential=telegram-chat-id:/etc/node-observer/telegram-chat-id
+ExecStart=/usr/bin/python3 /opt/node-observer/notify.py --stage %i --repository {{ node_observer_repository | quote }}
+TimeoutStartSec=45s
+UMask=0077
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/var/lib/node-observer
+InaccessiblePaths=/etc/node-observer -/var/snap/microk8s -/var/lib/docker

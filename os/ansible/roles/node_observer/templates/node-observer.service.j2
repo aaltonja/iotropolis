@@ -3,6 +3,10 @@ Description=Review node health and propose an evidence-backed draft PR
 Requires=node-observer-collect.service
 After=node-observer-collect.service network-online.target
 Wants=network-online.target
+{% if node_observer_telegram_enabled | bool %}
+OnSuccess=node-observer-notify@review-success-%n.service
+OnFailure=node-observer-notify@review-failure-%n.service
+{% endif %}
 
 [Service]
 Type=oneshot
@@ -13,11 +17,6 @@ Environment=HOME=/var/lib/node-observer
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 LoadCredential=copilot-token:/etc/node-observer/copilot-token
 LoadCredential=github-token:/etc/node-observer/github-token
-{% if node_observer_telegram_enabled | bool %}
-LoadCredential=telegram-token:/etc/node-observer/telegram-token
-LoadCredential=telegram-chat-id:/etc/node-observer/telegram-chat-id
-ExecStopPost=/usr/bin/python3 /opt/node-observer/notify.py --stage review --repository {{ node_observer_repository | quote }}
-{% endif %}
 ExecStart=/usr/bin/python3 /opt/node-observer/review.py --snapshot /var/lib/node-observer-input/snapshot.json --state /var/lib/node-observer --repository {{ node_observer_repository | quote }} --base-branch {{ node_observer_base_branch | quote }}
 TimeoutStartSec=25min
 UMask=0077

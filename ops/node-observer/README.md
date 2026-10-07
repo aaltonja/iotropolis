@@ -177,19 +177,29 @@ Fixed-format notifications include only:
 No AI summary, finding text, priority actions, pod names, logs or exception
 details are sent. A finding count is not a health verdict; inspect the report
 for significance. Collector failures and review failures (including timeouts)
-also trigger a message through systemd `ExecStopPost`. Successful collection
+also trigger a separate hardened notification service through systemd
+`OnSuccess`/`OnFailure`. It reads `MONITOR_SERVICE_RESULT` and
+`MONITOR_INVOCATION_ID` supplied by systemd (requires systemd 251 or newer).
+Each handler instance includes the triggering unit name so systemd can
+unambiguously propagate its outcome.
+Success and failure use distinct handler instances: sharing one between both
+directives can suppress the monitor variables even for a single source unit.
+Successful collection
 does not send a second message. A receipt tied to the systemd invocation ID
 prevents reporting an old review as the current success.
 
 The fixed Python notifier sends directly to Telegram, with a 20-second network
 timeout; it does not use Copilot credits. Delivery failures are nonzero and
-visible in the systemd journal (and can mark the service failed even if review
-completed). There is no automatic retry or delivery guarantee: network outages,
-a powered-off Pi, or a service that cannot launch its stop hook can prevent
+visible in the notification service's journal without changing the review's
+result. There is no automatic retry or delivery guarantee: network outages,
+a powered-off Pi, or a service that cannot launch its notification handler can prevent
 notifications. Continuous external monitoring remains necessary.
-Stop-hook credentials are root-only at rest and supplied by systemd, not put
+Notification credentials are root-only at rest and supplied by systemd, not put
 in the agent workspace. Disabling notifications removes the unit hooks on
 redeployment but leaves stored credential files on the Pi.
+Use `sudo journalctl -u 'node-observer-notify@*' --since today` to inspect
+delivery failures. Telegram credentials are loaded only by the separate
+notification unit; the AI review service no longer receives them.
 
 ## Validation
 
