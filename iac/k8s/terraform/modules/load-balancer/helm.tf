@@ -6,7 +6,7 @@ resource "helm_release" "metallb" {
   namespace  = var.namespace
   chart      = "metallb"
   repository = "https://metallb.github.io/metallb"
-  version    = "0.15.3"
+  version    = "0.16.1"
 
   values = [
     yamlencode({
