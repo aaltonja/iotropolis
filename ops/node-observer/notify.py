@@ -18,6 +18,13 @@ def outcome_path(state, invocation):
     return state / "outcomes" / f"{invocation}.json"
 
 
+def stage_name(value):
+    stage = value.split("-", 1)[0]
+    if stage not in ("collector", "review"):
+        raise argparse.ArgumentTypeError("Notification stage must be collector or review")
+    return stage
+
+
 def message(stage, result, outcome, repository):
     if stage == "collector":
         return "Node observer: collection failed.\nNo review completed. Check the Pi's systemd journal."
@@ -67,18 +74,18 @@ def send(credentials, text):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--stage", choices=("collector", "review"), required=True)
+    parser.add_argument("--stage", type=stage_name, required=True)
     parser.add_argument("--state", type=Path, default=Path("/var/lib/node-observer"))
     parser.add_argument("--repository", default="aaltonja/iotropolis")
     arguments = parser.parse_args()
     try:
-        result = os.environ["SERVICE_RESULT"]
+        result = os.environ["MONITOR_SERVICE_RESULT"]
         if arguments.stage == "collector" and result == "success":
             return
         receipt = None
         outcome = None
         if arguments.stage == "review":
-            receipt = outcome_path(arguments.state, os.environ["INVOCATION_ID"])
+            receipt = outcome_path(arguments.state, os.environ["MONITOR_INVOCATION_ID"])
             if result == "success" and receipt.exists():
                 outcome = json.loads(receipt.read_text())
         text = message(arguments.stage, result, outcome, arguments.repository)
