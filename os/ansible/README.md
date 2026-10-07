@@ -69,6 +69,9 @@ All non-secret variables are in [`group_vars/all/vars.yml`](group_vars/all/vars.
 | `cloudflared_image` | `cloudflare/cloudflared:2026.3.0` | Docker image for the tunnel |
 | `cloudflared_tunnel_token` | `{{ vault_cloudflared_tunnel_token }}` | Token from Cloudflare dashboard (vault) |
 | `node_observer_enabled` | `false` | Deploy/enable the observer; setting false stops an existing deployment |
+| `node_observer_telegram_enabled` | `true` | Send minimal Telegram status after each review and on collection/review failures; no AI report text |
+| `vault_node_observer_telegram_token` | No default (encrypted vault) | Telegram bot token; required when notifications are enabled |
+| `vault_node_observer_telegram_chat_id` | No default (encrypted vault) | Telegram destination chat ID; required when notifications are enabled |
 | `node_observer_repository` | `aaltonja/iotropolis` | GitHub repository to review and propose changes to |
 | `node_observer_base_branch` | `main` | Base branch containing the merged agent profile and configuration |
 | `node_observer_calendar` | `Mon *-*-* 06:00:00 Europe/Helsinki` | systemd calendar schedule; Mondays with up to 15m jitter to conserve Copilot credits |

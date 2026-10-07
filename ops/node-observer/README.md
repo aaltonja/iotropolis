@@ -121,7 +121,8 @@ No VS Code automation registration or running Mac is required.
   Keep fourteen completed runs; up to seven prior snapshots provide context.
   Failed runs are retained for diagnosis and count toward retention on the next
   successful run. Check the systemd journal for failures; they are not suppressed.
-  The report is the maintenance digest; no extra notification channel is installed.
+  The report is the maintenance digest. Optional Telegram status notifications
+  can tell you when it is ready or a run failed (see below).
   Inspect the latest completed report on the Pi:
   ```bash
   latest=$(sudo find /var/lib/node-observer/reports -mindepth 2 -maxdepth 2 -name report.json | sort | tail -1)
@@ -150,6 +151,45 @@ No VS Code automation registration or running Mac is required.
   Your existing external alerting is still essential.
 - Update CLI version **and** Linux ARM64 SHA-256 together, then redeploy.
   Review CLI permission changes before updating.
+
+## Telegram status notifications (opt-in)
+
+Enable `node_observer_telegram_enabled: true` in Ansible group variables and add
+these values to the encrypted Ansible vault:
+
+- `vault_node_observer_telegram_token`: a Telegram bot token.
+- `vault_node_observer_telegram_chat_id`: the destination chat ID (quoted string).
+
+You may reuse the existing Grafana bot/chat, but copy their values into the
+encrypted vault manually. The observer never reads Terraform's secret tfvars.
+Send a message to the bot first so it can message your chat. The existing
+[Telegram setup guide](../../iac/k8s/terraform/README.md#alerting--telegram-setup)
+explains how to create a bot and find the chat ID. Do not paste tokens in chat.
+Redeploy the `node_observer` role after enabling notifications.
+
+Fixed-format notifications include only:
+
+- Completed/failed status.
+- Finding count for completed reviews.
+- An incomplete-telemetry indicator when applicable.
+- A draft PR link when one was created.
+
+No AI summary, finding text, priority actions, pod names, logs or exception
+details are sent. A finding count is not a health verdict; inspect the report
+for significance. Collector failures and review failures (including timeouts)
+also trigger a message through systemd `ExecStopPost`. Successful collection
+does not send a second message. A receipt tied to the systemd invocation ID
+prevents reporting an old review as the current success.
+
+The fixed Python notifier sends directly to Telegram, with a 20-second network
+timeout; it does not use Copilot credits. Delivery failures are nonzero and
+visible in the systemd journal (and can mark the service failed even if review
+completed). There is no automatic retry or delivery guarantee: network outages,
+a powered-off Pi, or a service that cannot launch its stop hook can prevent
+notifications. Continuous external monitoring remains necessary.
+Stop-hook credentials are root-only at rest and supplied by systemd, not put
+in the agent workspace. Disabling notifications removes the unit hooks on
+redeployment but leaves stored credential files on the Pi.
 
 ## Validation
 

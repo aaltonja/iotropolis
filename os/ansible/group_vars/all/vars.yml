@@ -29,6 +29,7 @@ cloudflared_tunnel_token: "{{ vault_cloudflared_tunnel_token }}"
 
 # Opt in after merging the observer setup and adding both tokens to the vault.
 node_observer_enabled: true
+node_observer_telegram_enabled: true
 node_observer_repository: "aaltonja/iotropolis"
 node_observer_base_branch: "main"
 node_observer_calendar: "Mon *-*-* 06:00:00 Europe/Helsinki"

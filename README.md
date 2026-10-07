@@ -37,6 +37,8 @@ findings and PRs without reading raw logs, and may open an
 evidence-backed draft PR. It never applies changes or merges PRs. Its agent,
 scripts, schedule and Ansible deployment live in this repo; recovery still
 requires SSH access and the encrypted vault's password.
+Optional Telegram notifications report completion/failure, finding counts and
+draft PR links without sending AI-written findings or raw telemetry.
 
 ## Hardware
 

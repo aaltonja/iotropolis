@@ -13,6 +13,8 @@ import subprocess
 import sys
 import tempfile
 
+from notify import outcome_path
+
 
 BRANCH_PREFIX = "node-observer/"
 PROFILE = ".github/agents/node-observer.agent.md"
@@ -220,6 +222,7 @@ def review(arguments):
         output = state / "reports" / run_id
         output.mkdir(parents=True)
         (output / "snapshot.json").write_text(json.dumps(snapshot, indent=2) + "\n")
+        pr_url = None
         with tempfile.TemporaryDirectory(prefix="review-", dir=state) as temporary:
             root = Path(temporary)
             checkout = root / "checkout"
@@ -310,6 +313,7 @@ def review(arguments):
                     "--title", proposal["title"], "--body-file", str(body),
                 ], cwd=checkout, env=env).strip()
                 (output / "pr-url.txt").write_text(url + "\n")
+                pr_url = url
                 print(f"node-observer: created draft {url}")
             else:
                 print(f"node-observer: report saved to {output}; no PR needed")
@@ -317,6 +321,16 @@ def review(arguments):
         for expired in reports[:-14]:
             if expired.is_dir() and re.fullmatch(r"\d{8}T\d{12}Z", expired.name):
                 shutil.rmtree(expired)
+        if "INVOCATION_ID" in os.environ:
+            receipt = outcome_path(state, os.environ["INVOCATION_ID"])
+            receipt.parent.mkdir(exist_ok=True)
+            temporary = receipt.with_suffix(".tmp")
+            temporary.write_text(json.dumps({
+                "finding_count": len(report["findings"]),
+                "partial": bool(snapshot["errors"]),
+                "pr_url": pr_url,
+            }) + "\n")
+            temporary.replace(receipt)
 
 
 def main():

@@ -1,0 +1,117 @@
+import io
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.parse import parse_qs
+
+import notify
+
+
+class NotificationTests(unittest.TestCase):
+    def test_digest_does_not_include_ai_text_or_internal_data(self):
+        outcome = {
+            "finding_count": 2, "partial": False,
+            "pr_url": "https://github.com/aaltonja/iotropolis/pull/56",
+            "summary": "TOKEN private report", "pod": "private-workload",
+        }
+        text = notify.message("review", "success", outcome, "aaltonja/iotropolis")
+        self.assertIn("Findings: 2", text)
+        self.assertIn(outcome["pr_url"], text)
+        self.assertNotIn("TOKEN", text)
+        self.assertNotIn("private-workload", text)
+
+    def test_failure_never_uses_previous_success_or_exception_text(self):
+        self.assertIn("review failed", notify.message(
+            "review", "timeout", {"finding_count": 10}, "aaltonja/iotropolis"
+        ))
+        self.assertIn("review failed", notify.message("review", "success", None, "aaltonja/iotropolis"))
+        self.assertIn("collection failed", notify.message("collector", "exit-code", None, "aaltonja/iotropolis"))
+
+    def test_partial_and_zero_finding_run_notifications(self):
+        text = notify.message("review", "success", {
+            "finding_count": 0, "partial": True, "pr_url": None,
+        }, "aaltonja/iotropolis")
+        self.assertIn("Findings: 0", text)
+        self.assertIn("Telemetry incomplete", text)
+        self.assertIn("No draft PR", text)
+
+    def test_untrusted_url_and_count_cannot_be_sent(self):
+        for value in (
+            {"finding_count": "TOKEN", "partial": False, "pr_url": None},
+            {"finding_count": 1, "partial": False, "pr_url": "https://evil.invalid/TOKEN"},
+        ):
+            with self.assertRaises(ValueError):
+                notify.message("review", "success", value, "aaltonja/iotropolis")
+        with self.assertRaises(ValueError):
+            notify.outcome_path(Path("/tmp"), "../../private")
+
+    def test_post_request_and_api_failure_without_token_leak(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            credentials = Path(temporary)
+            (credentials / "telegram-token").write_text("123:secret")
+            (credentials / "telegram-chat-id").write_text("-456")
+            response = io.BytesIO(json.dumps({"ok": True}).encode())
+            with patch.object(notify, "urlopen", return_value=response) as request:
+                notify.send(credentials, "Status only")
+            sent = request.call_args.args[0]
+            self.assertEqual(sent.method, "POST")
+            self.assertEqual(parse_qs(sent.data.decode())["text"], ["Status only"])
+            error = HTTPError("https://api.telegram.org/bot123:secret/sendMessage", 401, "secret", {}, None)
+            with patch.object(notify, "urlopen", side_effect=error):
+                with self.assertRaises(RuntimeError) as result:
+                    notify.send(credentials, "Status only")
+            error.close()
+            self.assertNotIn("secret", str(result.exception))
+            with patch.object(notify, "urlopen", return_value=io.BytesIO(b'{"ok": false}')):
+                with self.assertRaisesRegex(RuntimeError, "rejected"):
+                    notify.send(credentials, "Status only")
+
+    def test_stop_hook_reads_only_current_invocation_and_removes_delivered_receipt(self):
+        invocation = "a" * 32
+        with tempfile.TemporaryDirectory() as temporary:
+            state = Path(temporary)
+            receipt = notify.outcome_path(state, invocation)
+            receipt.parent.mkdir()
+            receipt.write_text(json.dumps({"finding_count": 3, "partial": False, "pr_url": None}))
+            with patch.dict(os.environ, {
+                "INVOCATION_ID": invocation, "SERVICE_RESULT": "success",
+                "CREDENTIALS_DIRECTORY": temporary,
+            }), patch("sys.argv", ["notify.py", "--stage", "review", "--state", temporary]), patch.object(
+                notify, "send"
+            ) as sender:
+                notify.main()
+            self.assertIn("Findings: 3", sender.call_args.args[1])
+            self.assertFalse(receipt.exists())
+
+    def test_successful_collection_does_not_send_duplicate_notification(self):
+        with patch.dict(os.environ, {"SERVICE_RESULT": "success"}), patch(
+            "sys.argv", ["notify.py", "--stage", "collector"]
+        ), patch.object(notify, "send") as sender:
+            notify.main()
+        sender.assert_not_called()
+
+    def test_delivery_failure_is_explicit_nonzero_and_preserves_receipt(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            receipt = notify.outcome_path(Path(temporary), "b" * 32)
+            receipt.parent.mkdir()
+            receipt.write_text(json.dumps({"finding_count": 0, "partial": False, "pr_url": None}))
+            with patch.dict(os.environ, {
+                "INVOCATION_ID": "b" * 32, "SERVICE_RESULT": "success",
+                "CREDENTIALS_DIRECTORY": temporary,
+            }), patch("sys.argv", ["notify.py", "--stage", "review", "--state", temporary]), patch.object(
+                notify, "send", side_effect=RuntimeError("secret")
+            ), patch("sys.stderr", new_callable=io.StringIO) as stderr:
+                with self.assertRaises(SystemExit) as result:
+                    notify.main()
+            self.assertEqual(result.exception.code, 1)
+            self.assertTrue(receipt.exists())
+            self.assertIn("notification failed", stderr.getvalue())
+            self.assertNotIn("secret", stderr.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
