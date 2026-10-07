@@ -6,6 +6,7 @@ Monorepo for the full home system — physical node provisioning, Kubernetes wor
 
 ```
 iotropolis/
+  .mcp.json             # Shared GitHub MCP server configuration
   os/
     install.sh          # Legacy manual reference runbook (superseded by Ansible)
     ansible/            # Automated node provisioning — see os/ansible/README.md
@@ -21,7 +22,10 @@ iotropolis/
 | Physical node OS | Ansible | [os/ansible/README.md](os/ansible/README.md) |
 | Kubernetes workloads | Terraform + Helm | [iac/k8s/terraform/README.md](iac/k8s/terraform/README.md) |
 | Dependency updates | Renovate | [.github/renovate.json](.github/renovate.json) |
+| Agent GitHub access | GitHub MCP server | [.mcp.json](.mcp.json) |
 | Vulnerability scanning | Trivy (GitHub Actions) | [.github/workflows/security-scan.yml](.github/workflows/security-scan.yml) |
+
+The shared GitHub MCP configuration contains no credentials. Authenticate the server in your editor with an account that can access this repository; a working `gh` CLI login does not imply that the MCP server has the same access.
 
 ## Hardware
 

@@ -8,6 +8,7 @@ Deploys the full homelab stack onto a single-node MicroK8s cluster.
 - `kubectl` and `helm` installed locally
 - A valid kubeconfig at `~/repos/omat/iotropolis/iotropolis.yaml`
 - Terraform >= 1.10
+- The AWS `iotropolis` profile must be able to read and write the configured state object and create, read, and delete its `.tflock` object in the S3 backend.
 
 ## Usage
 
@@ -16,6 +17,8 @@ cd iac/k8s/terraform
 terraform init
 terraform apply -var-file=env.tfvars
 ```
+
+The S3 backend uses Terraform's native lockfile (`use_lockfile = true`) to serialize state operations. For the configured state key, the AWS principal needs `s3:GetObject`, `s3:PutObject`, and `s3:DeleteObject` on `k8s/terraform.tfstate.tflock`, in addition to the permissions needed to access the state object. Keep locking enabled; do not use `-lock=false` or force-unlock to work around contention. After changing backend configuration, run `terraform init -reconfigure` from this directory and resolve any AWS permission errors before planning or applying.
 
 ## Configuration — env.tfvars
 
