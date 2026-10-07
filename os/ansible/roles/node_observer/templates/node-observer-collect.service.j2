@@ -1,0 +1,12 @@
+[Unit]
+Description=Collect sanitized Raspberry Pi and MicroK8s health
+After=snap.microk8s.daemon-kubelite.service
+
+[Service]
+Type=oneshot
+User=root
+Group=node-observer
+UMask=0027
+ExecStart=/usr/bin/python3 /opt/node-observer/collect.py --output /var/lib/node-observer-input/snapshot.json --prometheus-service {{ node_observer_prometheus_service | quote }}
+TimeoutStartSec=12min
+CPUWeight=10

@@ -1,0 +1,127 @@
+---
+- name: Check whether observer units are installed
+  ansible.builtin.stat:
+    path: /etc/systemd/system/node-observer.timer
+  register: node_observer_timer
+
+- name: Stop observer when disabled
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  loop:
+    - node-observer.timer
+    - node-observer.service
+    - node-observer-collect.service
+  when:
+    - not node_observer_enabled | bool
+    - node_observer_timer.stat.exists
+
+- name: Configure enabled observer
+  when: node_observer_enabled | bool
+  block:
+    - name: Validate platform and credentials
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.architecture == 'aarch64'
+          - vault_node_observer_copilot_token | default('') | length > 0
+          - vault_node_observer_github_token | default('') | length > 0
+          - node_observer_copilot_sha256 is match('^[a-f0-9]{64}$')
+        fail_msg: Observer requires Linux ARM64, a matching CLI checksum, and both vault_node_observer tokens.
+      no_log: true
+
+    - name: Install observer dependencies
+      ansible.builtin.apt:
+        name:
+          - git
+          - gh
+          - python3
+          - ca-certificates
+        state: present
+        update_cache: true
+        # Wait out routine apt-daily/unattended-upgrades runs instead of failing.
+        lock_timeout: 900
+
+    - name: Create unprivileged observer account
+      ansible.builtin.user:
+        name: node-observer
+        system: true
+        create_home: false
+        home: /var/lib/node-observer
+        shell: /usr/sbin/nologin
+        groups: ""
+        append: false
+
+    - name: Create observer directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ item.owner | default('root') }}"
+        group: "{{ item.group | default('root') }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: /opt/node-observer, mode: "0755" }
+        - { path: /opt/node-observer/copilot, mode: "0755" }
+        - { path: /etc/node-observer, mode: "0700" }
+        - { path: /var/lib/node-observer-input, group: node-observer, mode: "0750" }
+        - { path: /var/lib/node-observer, owner: node-observer, group: node-observer, mode: "0700" }
+
+    - name: Download pinned Copilot CLI for Linux ARM64
+      ansible.builtin.get_url:
+        url: "https://github.com/github/copilot-cli/releases/download/{{ node_observer_copilot_version }}/copilot-linux-arm64.tar.gz"
+        dest: "/opt/node-observer/copilot-{{ node_observer_copilot_version }}.tar.gz"
+        checksum: "sha256:{{ node_observer_copilot_sha256 }}"
+        mode: "0644"
+
+    - name: Extract pinned Copilot CLI
+      ansible.builtin.unarchive:
+        src: "/opt/node-observer/copilot-{{ node_observer_copilot_version }}.tar.gz"
+        dest: /opt/node-observer/copilot
+        remote_src: true
+        owner: root
+        group: root
+
+    - name: Install trusted observer scripts
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../ops/node-observer/{{ item }}"
+        dest: "/opt/node-observer/{{ item }}"
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - collect.py
+        - review.py
+
+    - name: Install observer credentials
+      ansible.builtin.copy:
+        content: "{{ item.token }}"
+        dest: "/etc/node-observer/{{ item.name }}"
+        owner: root
+        group: root
+        mode: "0600"
+      loop:
+        - { name: copilot-token, token: "{{ vault_node_observer_copilot_token }}" }
+        - { name: github-token, token: "{{ vault_node_observer_github_token }}" }
+      no_log: true
+
+    - name: Install observer systemd units
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - node-observer-collect.service
+        - node-observer.service
+        - node-observer.timer
+      notify: Reload observer systemd units
+
+    - name: Flush unit reload before starting timer
+      ansible.builtin.meta: flush_handlers
+
+    - name: Enable daily observer timer
+      ansible.builtin.systemd_service:
+        name: node-observer.timer
+        enabled: true
+        state: started

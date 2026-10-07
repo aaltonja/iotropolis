@@ -26,3 +26,12 @@ cloudflared_image: "cloudflare/cloudflared:2026.5.0"
 #     $ANSIBLE_VAULT;1.1;AES256
 #     ...
 cloudflared_tunnel_token: "{{ vault_cloudflared_tunnel_token }}"
+
+# Opt in after merging the observer setup and adding both tokens to the vault.
+node_observer_enabled: true
+node_observer_repository: "aaltonja/iotropolis"
+node_observer_base_branch: "main"
+node_observer_calendar: "*-*-* 06:00:00 Europe/Helsinki"
+node_observer_prometheus_service: "http:prometheus-server:80"
+node_observer_copilot_version: "v1.0.92"
+node_observer_copilot_sha256: "634d5200d96c17f01357637a166bb303744e8ca965550d6bbcb72b52b5e3c6a4"

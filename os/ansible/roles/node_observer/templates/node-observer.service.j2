@@ -1,0 +1,36 @@
+[Unit]
+Description=Review node health and propose an evidence-backed draft PR
+Requires=node-observer-collect.service
+After=node-observer-collect.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=node-observer
+Group=node-observer
+WorkingDirectory=/var/lib/node-observer
+Environment=HOME=/var/lib/node-observer
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+LoadCredential=copilot-token:/etc/node-observer/copilot-token
+LoadCredential=github-token:/etc/node-observer/github-token
+ExecStart=/usr/bin/python3 /opt/node-observer/review.py --snapshot /var/lib/node-observer-input/snapshot.json --state /var/lib/node-observer --repository {{ node_observer_repository | quote }} --base-branch {{ node_observer_base_branch | quote }}
+TimeoutStartSec=25min
+UMask=0077
+MemoryMax=1G
+CPUQuota=25%
+Nice=10
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/var/lib/node-observer
+InaccessiblePaths=-/var/snap/microk8s -/var/lib/kubelet -/var/lib/docker /etc/node-observer
+
+[Install]
+WantedBy=multi-user.target

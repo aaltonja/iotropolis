@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily node health review
+
+[Timer]
+OnCalendar={{ node_observer_calendar }}
+RandomizedDelaySec=15min
+Persistent=true
+Unit=node-observer.service
+
+[Install]
+WantedBy=timers.target
