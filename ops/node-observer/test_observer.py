@@ -294,7 +294,12 @@ class ReviewerTests(unittest.TestCase):
             review.pr_follow_up(previous, "aaltonja/iotropolis", {})
 
     def test_healthy_run_saves_report_without_git_push(self):
-        self.execute()
+        with patch.dict(os.environ, {"INVOCATION_ID": "c" * 32}):
+            self.execute()
+        receipt = self.root / "state/outcomes" / ("c" * 32 + ".json")
+        self.assertEqual(json.loads(receipt.read_text()), {
+            "finding_count": 0, "partial": False, "pr_url": None,
+        })
         self.assertFalse(any(command[:2] == ["git", "push"] for command in self.commands))
         self.assertEqual(len(list((self.root / "state/reports").glob("*/report.json"))), 1)
         self.assertNotIn("GH_TOKEN", self.agent_environments[0])
