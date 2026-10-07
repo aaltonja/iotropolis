@@ -14,10 +14,24 @@ import notify
 
 class NotificationTests(unittest.TestCase):
     def test_handler_instance_keeps_trigger_sources_separate(self):
+        self.assertEqual(notify.stage_name("review-success-node-observer.service"), "review")
+        self.assertEqual(notify.stage_name("review-failure-node-observer.service"), "review")
         self.assertEqual(notify.stage_name("review-node-observer.service"), "review")
         self.assertEqual(notify.stage_name("collector-node-observer-collect.service"), "collector")
         with self.assertRaises(argparse.ArgumentTypeError):
             notify.stage_name("unrelated")
+
+    def test_success_and_failure_have_distinct_systemd_handlers(self):
+        template = (
+            Path(__file__).resolve().parents[2]
+            / "os/ansible/roles/node_observer/templates/node-observer.service.j2"
+        ).read_text()
+        handlers = {
+            line.split("=", 1)[0]: line.split("=", 1)[1]
+            for line in template.splitlines()
+            if line.startswith(("OnSuccess=", "OnFailure="))
+        }
+        self.assertNotEqual(handlers["OnSuccess"], handlers["OnFailure"])
 
     def test_digest_does_not_include_ai_text_or_internal_data(self):
         outcome = {

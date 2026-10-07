@@ -182,6 +182,8 @@ also trigger a separate hardened notification service through systemd
 `MONITOR_INVOCATION_ID` supplied by systemd (requires systemd 251 or newer).
 Each handler instance includes the triggering unit name so systemd can
 unambiguously propagate its outcome.
+Success and failure use distinct handler instances: sharing one between both
+directives can suppress the monitor variables even for a single source unit.
 Successful collection
 does not send a second message. A receipt tied to the systemd invocation ID
 prevents reporting an old review as the current success.

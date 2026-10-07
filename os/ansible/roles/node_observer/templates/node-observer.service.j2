@@ -4,8 +4,8 @@ Requires=node-observer-collect.service
 After=node-observer-collect.service network-online.target
 Wants=network-online.target
 {% if node_observer_telegram_enabled | bool %}
-OnSuccess=node-observer-notify@review-%n.service
-OnFailure=node-observer-notify@review-%n.service
+OnSuccess=node-observer-notify@review-success-%n.service
+OnFailure=node-observer-notify@review-failure-%n.service
 {% endif %}
 
 [Service]
