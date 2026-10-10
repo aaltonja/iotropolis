@@ -64,7 +64,7 @@ resource "helm_release" "grafana" {
   values = [yamlencode({
     adminPassword = var.admin_password
 
-    # Grafana 13 is more memory-hungry than previous versions — bumped to avoid OOM kills.
+    # The 24h observed maximum nearly reached 384Mi and the last termination was OOMKilled.
     resources = {
       requests = {
         cpu    = "50m"
@@ -72,7 +72,7 @@ resource "helm_release" "grafana" {
       }
       limits = {
         cpu    = "200m"
-        memory = "384Mi"
+        memory = "512Mi"
       }
     }
 

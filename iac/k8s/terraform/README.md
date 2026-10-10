@@ -105,7 +105,7 @@ Without these, requests via `https://hass.<root_domain>` fail with `400 Bad Requ
 | `load-balancer` | `metallb` | MetalLB bare-metal load balancer |
 | `prometheus` | `monitoring` | Prometheus + Alertmanager + node-exporter + kube-state-metrics |
 | `blackbox-exporter` | `monitoring` | HTTP/HTTPS endpoint probing |
-| `grafana` | `grafana` | Dashboards, alert rules, Telegram notifications |
+| `grafana` | `grafana` | Dashboards, alert rules, Telegram notifications (150Mi memory request, 512Mi limit) |
 | `loki` | `logging` | Log aggregation (SingleBinary mode, local filesystem) |
 | `mqtt` | `mqtt` | Mosquitto MQTT broker |
 | `zigbee2mqtt` | `z2m` | Zigbee coordinator bridge |
