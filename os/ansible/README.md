@@ -78,6 +78,7 @@ All non-secret variables are in [`group_vars/all/vars.yml`](group_vars/all/vars.
 | `node_observer_prometheus_service` | `http:prometheus-server:80` | Kubernetes API proxy Service identifier in the `monitoring` namespace |
 | `node_observer_copilot_version` | `v1.0.92` | Pinned Linux ARM64 Copilot CLI release |
 | `node_observer_copilot_sha256` | See `vars.yml` | SHA-256 of the pinned Linux ARM64 archive; update with the version |
+| `node_observer_copilot_model` | `auto` | Copilot model for reviews; `auto` lets Copilot choose. A specific model must be selectable for the Copilot token, otherwise the CLI reports it as not available |
 | `vault_node_observer_copilot_token` | No default (encrypted vault) | Fine-grained PAT with Copilot Requests permission; required when enabled |
 | `vault_node_observer_github_token` | No default (encrypted vault) | Repo-scoped Contents and Pull requests write PAT; required when enabled |
 

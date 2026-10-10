@@ -133,6 +133,11 @@ No VS Code automation registration or running Mac is required.
   report-only runs. Restore telemetry before expecting automatic proposals.
   Query access uses the Kubernetes API service proxy, not a public Prometheus
   endpoint. Change `node_observer_prometheus_service` if its Service name differs.
+- Reviews use `node_observer_copilot_model` (default `auto`). If a run fails with
+  "Agent did not write report.json", read that run's `agent-response.txt`; the
+  chosen model may lack usable file-write tools. Pin a different model and redeploy.
+  `Model "..." from --model flag is not available` means the model is not
+  selectable for the Copilot token's plan or policy; use `auto` or enable it.
 - Group variables, inventory, observer code and GitHub workflows are read-only
   to the proposal pipeline; suggestions about them remain in reports.
 - Review and merge/close a pending observer draft before the next proposal.

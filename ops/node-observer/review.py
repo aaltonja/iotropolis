@@ -116,11 +116,13 @@ def validate_report(report, snapshot, previous_reports=()):
             raise ValueError("Proposal must reference reported finding IDs")
 
 
-def agent_arguments():
+def agent_arguments(model):
     return [
         "/opt/node-observer/copilot/copilot",
         "--agent", "node-observer",
-        "--available-tools", "view", "edit", "create", "glob", "grep",
+        "--model", model,
+        # Some model families write files with apply_patch instead of edit/create.
+        "--available-tools", "view", "edit", "create", "apply_patch", "glob", "grep",
         "--allow-tool", "write",
         "--deny-tool", "shell",
         "--disable-builtin-mcps", "--disallow-temp-dir",
@@ -263,7 +265,7 @@ def review(arguments):
             agent_env["COPILOT_GITHUB_TOKEN"] = (credentials / "copilot-token").read_text().strip()
             agent_env["COPILOT_HOME"] = str(root / "copilot-home")
             try:
-                response = run(agent_arguments(), cwd=workspace, env=agent_env, timeout=900)
+                response = run(agent_arguments(arguments.model), cwd=workspace, env=agent_env, timeout=900)
             except subprocess.CalledProcessError as error:
                 (output / "agent-error.txt").write_text(error.stderr or "Copilot failed without stderr\n")
                 raise
@@ -271,6 +273,8 @@ def review(arguments):
             report_path = workspace / "report.json"
             if report_path.is_symlink():
                 raise ValueError("Report must not be a symlink")
+            if not report_path.is_file():
+                raise ValueError(f"Agent did not write report.json; see {output / 'agent-response.txt'}")
             report = json.loads(report_path.read_text())
             validate_report(report, snapshot, reports)
             changes = changed_files(workspace, baseline)
@@ -339,7 +343,10 @@ def main():
     parser.add_argument("--state", type=Path, required=True)
     parser.add_argument("--repository", default="aaltonja/iotropolis")
     parser.add_argument("--base-branch", default="main")
+    parser.add_argument("--model", default="auto")
     arguments = parser.parse_args()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", arguments.model):
+        parser.error("model must be a Copilot model identifier")
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", arguments.repository):
         parser.error("repository must be owner/name")
     try:

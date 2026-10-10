@@ -17,7 +17,7 @@ Environment=HOME=/var/lib/node-observer
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 LoadCredential=copilot-token:/etc/node-observer/copilot-token
 LoadCredential=github-token:/etc/node-observer/github-token
-ExecStart=/usr/bin/python3 /opt/node-observer/review.py --snapshot /var/lib/node-observer-input/snapshot.json --state /var/lib/node-observer --repository {{ node_observer_repository | quote }} --base-branch {{ node_observer_base_branch | quote }}
+ExecStart=/usr/bin/python3 /opt/node-observer/review.py --snapshot /var/lib/node-observer-input/snapshot.json --state /var/lib/node-observer --repository {{ node_observer_repository | quote }} --base-branch {{ node_observer_base_branch | quote }} --model {{ node_observer_copilot_model | quote }}
 TimeoutStartSec=25min
 UMask=0077
 MemoryMax=1G

@@ -27,7 +27,8 @@
           - vault_node_observer_copilot_token | default('') | length > 0
           - vault_node_observer_github_token | default('') | length > 0
           - node_observer_copilot_sha256 is match('^[a-f0-9]{64}$')
-        fail_msg: Observer requires Linux ARM64, a matching CLI checksum, and both vault_node_observer tokens.
+          - node_observer_copilot_model is match('^[A-Za-z0-9][A-Za-z0-9_.-]*$')
+        fail_msg: Observer requires Linux ARM64, a matching CLI checksum, a pinned Copilot model, and both vault_node_observer tokens.
       no_log: true
 
     - name: Install observer dependencies

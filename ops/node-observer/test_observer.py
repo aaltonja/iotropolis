@@ -188,6 +188,8 @@ class ReviewerTests(unittest.TestCase):
             self.assertFalse((cwd / ".mcp.json").exists())
             self.assertFalse((cwd / "os/ansible/group_vars/all/vault.yml").exists())
             self.assertIn("--available-tools", arguments)
+            self.assertEqual(arguments[arguments.index("--model") + 1], "auto")
+            self.assertIn("apply_patch", arguments)
             for name in ("previous-reports", "pr-follow-up", "repository"):
                 self.assertTrue((cwd / "context" / f"{name}.json").is_file())
                 self.agent_context[name] = json.loads((cwd / "context" / f"{name}.json").read_text())
@@ -195,7 +197,8 @@ class ReviewerTests(unittest.TestCase):
             if self.propose:
                 (cwd / "README.md").write_text("updated docs\n")
                 (cwd / "iac/k8s/terraform/modules/prometheus/helm.tf").write_text("new config\n")
-            (cwd / "report.json").write_text(json.dumps(self.report))
+            if self.report is not None:
+                (cwd / "report.json").write_text(json.dumps(self.report))
             return "Review done"
         if arguments[:3] == ["gh", "pr", "create"]:
             return "https://github.com/aaltonja/iotropolis/pull/1\n"
@@ -210,7 +213,7 @@ class ReviewerTests(unittest.TestCase):
         (credentials / "copilot-token").write_text("copilot-test-token")
         arguments = argparse.Namespace(
             snapshot=snapshot_path, state=self.root / "state",
-            repository="aaltonja/iotropolis", base_branch="main",
+            repository="aaltonja/iotropolis", base_branch="main", model="auto",
         )
         with patch.dict(os.environ, {
             "CREDENTIALS_DIRECTORY": str(credentials), "GH_TOKEN": "inherited-token",
@@ -231,6 +234,11 @@ class ReviewerTests(unittest.TestCase):
             },
             "maintenance": {"priority_actions": ["Review resources"], "follow_up": []},
         }
+
+    def test_missing_report_fails_with_pointer_to_agent_response(self):
+        self.report = None
+        with self.assertRaisesRegex(ValueError, "did not write report.json.*agent-response.txt"):
+            self.execute()
 
     def test_prior_findings_require_current_evidence_and_complete_follow_up(self):
         previous = [{"report": {"findings": [{"id": "restarts"}]}}]
