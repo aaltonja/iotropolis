@@ -14,6 +14,14 @@ resource "helm_release" "nextcloud" {
 
     replicaCount = 1
 
+    rbac = {
+      enabled = true
+      serviceaccount = {
+        create = false
+        name   = kubernetes_service_account_v1.nextcloud.metadata[0].name
+      }
+    }
+
     nextcloud = {
       host        = "nextcloud.${var.root_domain}"
       username    = var.nextcloud_admin_username

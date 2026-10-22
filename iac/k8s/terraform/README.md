@@ -137,6 +137,14 @@ digest. Helm chart updates and pod restarts alone do not guarantee a PHP fix;
 `IfNotPresent` is safe here because the image content is pinned by digest.
 Repository changes alone do not remediate the running cluster.
 
+The application uses a dedicated `nextcloud-app` service account without API
+permissions and with automatic service-account token mounting disabled. The
+chart's `rbac.enabled` selects this Terraform-managed account; it does not grant
+the application Kubernetes API access. Backup jobs keep their separate
+`nextcloud-backup` account and namespace-scoped permissions. Cluster authorization
+must also enforce RBAC, configured by the MicroK8s Ansible addon list; removing a
+token alone does not fix a cluster using `AlwaysAllow`.
+
 ## Modules
 
 | Module | Namespace | Description |

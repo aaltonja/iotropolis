@@ -9,6 +9,7 @@ node_fallback_dns: "9.9.9.9"
 
 microk8s_channel: "1.35/stable"
 microk8s_addons:
+  - rbac
   - dns
   - hostpath-storage
   - metrics-server

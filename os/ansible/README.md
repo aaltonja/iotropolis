@@ -63,7 +63,7 @@ All non-secret variables are in [`group_vars/all/vars.yml`](group_vars/all/vars.
 | `node_dns_servers` | `1.1.1.1 8.8.8.8 2001:14b8:1000::21` | Nameservers written to systemd-resolved — max 3 to stay within Kubernetes pod DNS limit |
 | `node_fallback_dns` | `9.9.9.9` | Fallback DNS written to systemd-resolved |
 | `microk8s_channel` | `1.35/stable` | MicroK8s snap channel |
-| `microk8s_addons` | `[dns, hostpath-storage, metrics-server]` | Addons to enable |
+| `microk8s_addons` | `[rbac, dns, hostpath-storage, metrics-server]` | Addons to enable; RBAC enforces API authorization instead of MicroK8s' permissive `AlwaysAllow` mode |
 | `microk8s_container_log_max_size` | `10Mi` | Max size per container log file before rotation |
 | `microk8s_container_log_max_files` | `5` | Max rotated log files kept per container (limits promtail memory at startup) |
 | `cloudflared_image` | `cloudflare/cloudflared:2026.3.0` | Docker image for the tunnel |
@@ -81,6 +81,17 @@ All non-secret variables are in [`group_vars/all/vars.yml`](group_vars/all/vars.
 | `node_observer_copilot_model` | `auto` | Copilot model for reviews; `auto` lets Copilot choose. A specific model must be selectable for the Copilot token, otherwise the CLI reports it as not available |
 | `vault_node_observer_copilot_token` | No default (encrypted vault) | Fine-grained PAT with Copilot Requests permission; required when enabled |
 | `vault_node_observer_github_token` | No default (encrypted vault) | Repo-scoped Contents and Pull requests write PAT; required when enabled |
+
+## API authorization
+
+Keep the `rbac` addon enabled. Before enabling it on an existing cluster, verify
+controller and backup service-account RoleBindings/ClusterRoleBindings and retain
+SSH access plus the node's administrative kubeconfig for recovery. Enabling the
+addon restarts the API server; workloads continue running but API requests can
+fail briefly. Verify afterward that application service accounts cannot read
+cluster-wide secrets and that controllers, monitoring and backups retain their
+required access. Do not restore `AlwaysAllow` to work around missing permissions;
+grant only the specific permissions the affected controller needs.
 
 ## Inventory
 
