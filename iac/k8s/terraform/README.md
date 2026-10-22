@@ -145,6 +145,27 @@ the application Kubernetes API access. Backup jobs keep their separate
 must also enforce RBAC, configured by the MicroK8s Ansible addon list; removing a
 token alone does not fix a cluster using `AlwaysAllow`.
 
+## Monitoring and backup image updates (2026-10-22)
+
+The Prometheus chart is pinned to **29.37.1** (Prometheus **3.15.1**,
+Alertmanager **0.34.1**, kube-state-metrics **2.20.0**, node-exporter **1.12.1**).
+The upgrade preserved the existing monitoring PVCs. After upgrades, verify all
+scrape targets and evaluate the PromQL expressions provisioned by the Grafana
+module; successful scraping alone does not prove endpoint probes succeed.
+Z2M's public probe currently fails intentionally after its Cloudflare Tunnel
+route was removed. The monitored endpoint list still needs a separate decision
+about private Z2M monitoring.
+
+The backup image now uses Alpine **3.24**. Set the gitignored `backup_image_tag`
+to the published ARM64 build tag (`sha-ce76ece` for this update) and review a
+Terraform plan before applying it. Changing the Dockerfile alone does not update
+CronJobs. The image retains kubectl **1.36.1**, compatible with the **1.35** API
+server; do not upgrade kubectl beyond the supported one-minor version skew.
+The image's PostgreSQL client is **18.6**; this does not upgrade the PostgreSQL
+server. A one-off test verified API access, database export/archive parsing and
+S3 listing, not a full database restore or an S3 upload. Existing suspended
+backup schedules remain suspended.
+
 ## Modules
 
 | Module | Namespace | Description |
