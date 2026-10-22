@@ -166,6 +166,35 @@ server. A one-off test verified API access, database export/archive parsing and
 S3 listing, not a full database restore or an S3 upload. Existing suspended
 backup schedules remain suspended.
 
+## Grafana and Home Assistant updates (2026-10-22)
+
+Grafana chart **12.11.2** deploys Grafana **13.2.0**; Home Assistant chart
+**0.3.87** deploys Home Assistant **2026.10.2**. Both application versions come
+from their charts, so even a chart-only PR can upgrade the application and its
+persisted database.
+
+Before these upgrades, each application was stopped briefly and its complete
+data volume archived on the Pi. Root-only backups are retained at
+`/var/backups/iotropolis/20261022-grafana-ha/`:
+
+- `grafana-before-13.2.tar.gz`
+- `hass-before-2026.10.tar.gz`
+
+These archives contain secrets; do not commit or publish them. Their archive
+structure was checked, but a complete restore has not been tested. They reside
+on the same disk as the workloads and are rollback copies, not off-node disaster
+recovery backups. Database migrations may require restoring the corresponding
+data archive as well as reverting the chart.
+
+Post-upgrade checks verified Grafana's database health, four dashboards,
+fourteen alert rules, one contact point, both datasource health checks and
+error-free rule evaluation. Telegram delivery was not exercised.
+Home Assistant's built-in configuration check passed with the new runtime.
+The registry retained 63 MQTT entities, one automation and thirteen integration
+entries; an established MQTT connection was observed. Registry counts and HTTP
+readiness do not prove physical device behavior: test a normal device action
+and the important automations manually after updating.
+
 ## Modules
 
 | Module | Namespace | Description |
