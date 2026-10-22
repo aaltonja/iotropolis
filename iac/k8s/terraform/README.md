@@ -96,6 +96,47 @@ Home Assistant no longer reads HTTP settings from `configuration.yaml`; they liv
 
 Without these, requests via `https://hass.<root_domain>` fail with `400 Bad Request`.
 
+## Nextcloud — PHP security updates
+
+The Nextcloud application image is pinned independently of the Helm chart in
+[`modules/nextcloud/helm.tf`](modules/nextcloud/helm.tf). The chart's `appVersion`
+does not identify the PHP version running in the container.
+
+The configured image is `nextcloud:33.0.10-apache`, pinned to multi-platform digest
+`sha256:a4f8627d317e6de663b700f6a0d022530f038980930a4b81e967e7c19501b839`.
+Its Linux ARM64 image was run locally and verified to contain PHP **8.4.27** and
+Nextcloud **33.0.10**. PHP 8.4.27 fixes
+[CVE-2026-109618 and CVE-2026-109619](https://www.php.net/archive/2026.php#2026-10-21-5),
+which affect web-facing PHP, including Apache mod_php. This verification applies
+to ARM64, the architecture selected by this deployment.
+
+Before deploying this update:
+
+1. Verify that a recoverable Nextcloud data and PostgreSQL backup is available.
+   The update from 33.0.0 to 33.0.10 can also upgrade persisted application/database
+   state; reverting the image alone is not a safe rollback.
+2. From this directory, run `terraform plan -var-file=env.tfvars` and review the
+   changes. Apply only after approval, using the normal Terraform workflow above.
+3. After rollout, verify readiness, the running image ID and PHP version against
+   the **MicroK8s** cluster, not a local Rancher Desktop context:
+
+   ```bash
+   kubectl --kubeconfig ~/repos/omat/iotropolis/iotropolis.yaml -n nextcloud rollout status deployment/nextcloud --timeout=300s
+   kubectl --kubeconfig ~/repos/omat/iotropolis/iotropolis.yaml -n nextcloud get pods -o 'custom-columns=NAME:.metadata.name,IMAGES:.spec.containers[*].image,IMAGE_IDS:.status.containerStatuses[*].imageID'
+   kubectl --kubeconfig ~/repos/omat/iotropolis/iotropolis.yaml -n nextcloud exec deployment/nextcloud -c nextcloud -- php -v
+   ```
+
+   The verified ARM64 manifest digest is
+   `sha256:15531d894b5267cba3d0e001c3329c70b4e31ca5f4f0ae14c0a8c0cb57b1956d`;
+   runtimes may report this platform digest rather than the multi-platform digest.
+   Also check Nextcloud login and file upload/download after the upgrade.
+
+For future updates, select an official Apache image within the supported
+Nextcloud upgrade path, verify its ARM64 PHP runtime, and update both the tag and
+digest. Helm chart updates and pod restarts alone do not guarantee a PHP fix;
+`IfNotPresent` is safe here because the image content is pinned by digest.
+Repository changes alone do not remediate the running cluster.
+
 ## Modules
 
 | Module | Namespace | Description |
