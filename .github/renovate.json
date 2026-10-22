@@ -6,6 +6,32 @@
   "labels": ["dependencies"],
   "customManagers": [
     {
+      "description": "Zigbee2MQTT application image pinned in Terraform Helm values",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^iac/k8s/terraform/modules/zigbee2mqtt/helm\\.tf$/"
+      ],
+      "matchStrings": [
+        "image\\s*=\\s*\\{\\s*tag\\s*=\\s*\"(?<currentValue>[^\"@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?\""
+      ],
+      "depNameTemplate": "koenkk/zigbee2mqtt",
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker"
+    },
+    {
+      "description": "Nextcloud application image and digest pinned in Terraform Helm values",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^iac/k8s/terraform/modules/nextcloud/helm\\.tf$/"
+      ],
+      "matchStrings": [
+        "image\\s*=\\s*\\{\\s*repository\\s*=\\s*\"nextcloud\"\\s*tag\\s*=\\s*\"(?<currentValue>[^\"@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?\""
+      ],
+      "depNameTemplate": "nextcloud",
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker"
+    },
+    {
       "description": "kubectl version pinned via ARG in cron-jobs Dockerfile",
       "customType": "regex",
       "managerFilePatterns": [

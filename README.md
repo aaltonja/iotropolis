@@ -40,6 +40,23 @@ requires SSH access and the encrypted vault's password.
 Optional Telegram notifications report completion/failure, finding counts and
 draft PR links without sending AI-written findings or raw telemetry.
 
+## Dependency updates
+
+Renovate checks Helm charts and separately tracks the explicitly pinned
+Zigbee2MQTT and Nextcloud application images inside Terraform Helm values,
+including Nextcloud's image digest. Updating a chart does not override an
+explicit application image tag. Image updates are separate from Helm chart
+updates and require review; nothing is automatically deployed.
+
+Updates follow the Monday-before-06:00 schedule in the Europe/Helsinki timezone.
+The repository's Dependency Dashboard lists updates awaiting the schedule and
+allows requesting individual PRs immediately.
+
+An application update does not guarantee a patched PHP or Node.js runtime.
+Verify the actual ARM64 runtime before deploying security updates, and follow
+the application's supported upgrade path, especially for Nextcloud major
+versions.
+
 ## Hardware
 
 - **Node**: Raspberry Pi 5 in Argon One V3 case
