@@ -1,4 +1,12 @@
-resource "kubernetes_secret" "hass_backup_secrets" {
+removed {
+  from = kubernetes_secret.hass_backup_secrets
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+resource "kubernetes_secret_v1" "hass_backup_secrets" {
   metadata {
     name      = "hass-backup-secrets"
     namespace = var.namespace
@@ -96,7 +104,7 @@ resource "kubernetes_cron_job_v1" "hass_backup" {
                 name = "AWS_ACCESS_KEY_ID"
                 value_from {
                   secret_key_ref {
-                    name = kubernetes_secret.hass_backup_secrets.metadata.0.name
+                    name = kubernetes_secret_v1.hass_backup_secrets.metadata.0.name
                     key  = "AWS_ACCESS_KEY_ID"
                   }
                 }
@@ -106,7 +114,7 @@ resource "kubernetes_cron_job_v1" "hass_backup" {
                 name = "AWS_SECRET_ACCESS_KEY"
                 value_from {
                   secret_key_ref {
-                    name = kubernetes_secret.hass_backup_secrets.metadata.0.name
+                    name = kubernetes_secret_v1.hass_backup_secrets.metadata.0.name
                     key  = "AWS_SECRET_ACCESS_KEY"
                   }
                 }

@@ -44,7 +44,15 @@ resource "kubernetes_role_binding_v1" "backup" {
   }
 }
 
-resource "kubernetes_secret" "nextcloud_backup_secrets" {
+removed {
+  from = kubernetes_secret.nextcloud_backup_secrets
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+resource "kubernetes_secret_v1" "nextcloud_backup_secrets" {
   metadata {
     name      = "nextcloud-backup-secrets"
     namespace = var.namespace
@@ -141,7 +149,7 @@ resource "kubernetes_cron_job_v1" "nextcloud_backup" {
                 name = "AWS_ACCESS_KEY_ID"
                 value_from {
                   secret_key_ref {
-                    name = kubernetes_secret.nextcloud_backup_secrets.metadata.0.name
+                    name = kubernetes_secret_v1.nextcloud_backup_secrets.metadata.0.name
                     key  = "AWS_ACCESS_KEY_ID"
                   }
                 }
@@ -151,7 +159,7 @@ resource "kubernetes_cron_job_v1" "nextcloud_backup" {
                 name = "AWS_SECRET_ACCESS_KEY"
                 value_from {
                   secret_key_ref {
-                    name = kubernetes_secret.nextcloud_backup_secrets.metadata.0.name
+                    name = kubernetes_secret_v1.nextcloud_backup_secrets.metadata.0.name
                     key  = "AWS_SECRET_ACCESS_KEY"
                   }
                 }
@@ -231,7 +239,7 @@ resource "kubernetes_cron_job_v1" "nextcloud_db_backup" {
                 name = "AWS_ACCESS_KEY_ID"
                 value_from {
                   secret_key_ref {
-                    name = kubernetes_secret.nextcloud_backup_secrets.metadata.0.name
+                    name = kubernetes_secret_v1.nextcloud_backup_secrets.metadata.0.name
                     key  = "AWS_ACCESS_KEY_ID"
                   }
                 }
@@ -241,7 +249,7 @@ resource "kubernetes_cron_job_v1" "nextcloud_db_backup" {
                 name = "AWS_SECRET_ACCESS_KEY"
                 value_from {
                   secret_key_ref {
-                    name = kubernetes_secret.nextcloud_backup_secrets.metadata.0.name
+                    name = kubernetes_secret_v1.nextcloud_backup_secrets.metadata.0.name
                     key  = "AWS_SECRET_ACCESS_KEY"
                   }
                 }

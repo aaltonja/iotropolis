@@ -6,7 +6,7 @@
 
 resource "helm_release" "uptime_kuma" {
   name             = var.release_name
-  namespace        = kubernetes_namespace.uptime_kuma.metadata[0].name
+  namespace        = kubernetes_namespace_v1.uptime_kuma.metadata[0].name
   create_namespace = false
   repository       = "https://helm.irsigler.cloud"
   chart            = "uptime-kuma"

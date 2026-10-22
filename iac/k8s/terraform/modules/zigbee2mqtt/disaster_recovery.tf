@@ -1,4 +1,12 @@
-resource "kubernetes_secret" "z2m_backup_secrets" {
+removed {
+  from = kubernetes_secret.z2m_backup_secrets
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+resource "kubernetes_secret_v1" "z2m_backup_secrets" {
   metadata {
     name      = "z2m-backup-secrets"
     namespace = var.namespace
@@ -91,7 +99,7 @@ resource "kubernetes_cron_job_v1" "z2m_backup" {
                 name = "AWS_ACCESS_KEY_ID"
                 value_from {
                   secret_key_ref {
-                    name = kubernetes_secret.z2m_backup_secrets.metadata.0.name
+                    name = kubernetes_secret_v1.z2m_backup_secrets.metadata.0.name
                     key  = "AWS_ACCESS_KEY_ID"
                   }
                 }
@@ -101,7 +109,7 @@ resource "kubernetes_cron_job_v1" "z2m_backup" {
                 name = "AWS_SECRET_ACCESS_KEY"
                 value_from {
                   secret_key_ref {
-                    name = kubernetes_secret.z2m_backup_secrets.metadata.0.name
+                    name = kubernetes_secret_v1.z2m_backup_secrets.metadata.0.name
                     key  = "AWS_SECRET_ACCESS_KEY"
                   }
                 }

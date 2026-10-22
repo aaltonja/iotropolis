@@ -26,6 +26,72 @@ full production plan on 2026-10-22; the plan reported no changes, so no apply wa
 needed. After pulling provider lock updates, run `terraform init` locally before
 planning. Provider updates do not themselves upgrade charts or restart pods.
 
+### Kubernetes provider 3.4 and versioned resources
+
+The Kubernetes provider update from 2.38.0 to 3.4.0 also replaces deprecated
+`kubernetes_namespace`, `kubernetes_secret`, `kubernetes_persistent_volume` and
+`kubernetes_persistent_volume_claim` declarations with their `_v1` equivalents.
+Resource configuration and secret contents are unchanged.
+
+Namespace `moved` blocks preserve existing object identities and require no
+re-import. Keep these blocks for states that have not yet migrated.
+The other three resource types do not support cross-type moves in this provider.
+Their `removed` blocks explicitly use `destroy = false`: they forget the old
+state addresses without deleting Kubernetes objects.
+
+**An existing state using the old secret or volume addresses needs imports in
+the same migration plan.** Before its first apply, create a temporary
+`legacy-v1-imports.tf` in this directory with the following blocks. These IDs
+match the production deployment; adjust namespaces and names for other clusters.
+Do not use these imports for a fresh installation.
+
+```hcl
+import {
+  to = module.homeassistant.kubernetes_secret_v1.hass_backup_secrets
+  id = "hass/hass-backup-secrets"
+}
+import {
+  to = module.zigbee2mqtt.kubernetes_secret_v1.z2m_backup_secrets
+  id = "z2m/z2m-backup-secrets"
+}
+import {
+  to = module.nextcloud.kubernetes_secret_v1.nextcloud_backup_secrets
+  id = "nextcloud/nextcloud-backup-secrets"
+}
+import {
+  to = module.mqtt.kubernetes_persistent_volume_v1.mosquitto_data
+  id = "mosquitto-data"
+}
+import {
+  to = module.mqtt.kubernetes_persistent_volume_claim_v1.mosquitto_data_claim
+  id = "mqtt/mosquitto-data"
+}
+```
+
+Run `terraform init -lockfile=readonly`, `terraform validate` and a full plan
+with the normal variables and state locking. Review the plan before applying:
+there must be no creates, destroys or replacements. The migration can include
+one-time in-place namespace/Role normalization of omitted metadata maps from
+`{}` to `null`, plus the imported Opaque secrets' provider-only
+`wait_for_service_account_token` default from `null` to `true`. The latter does
+not grant token access or change secret data. Confirm that secret data and
+volume specifications remain identical.
+
+After applying the reviewed saved plan, remove the temporary imports file and
+confirm that a new full plan reports no changes. Retain the `removed` blocks
+as protection against deleting objects from older states. Do not remove and
+re-import resources merely to hide unexplained plan differences.
+
+Production migration was completed on 2026-10-22 using Kubernetes provider
+**3.4.0**, with Helm **3.3.0** retained. The reviewed plan applied 5 imports,
+15 in-place updates, no additions and no destroys. Before/after comparisons
+confirmed unchanged object UIDs, secret payload hashes, PV/PVC specifications,
+Role rules, pod identities, readiness and restart counts. Backup pod-list/exec
+permissions remained available; the Nextcloud application account was still
+denied secret reads. Public application endpoints responded successfully.
+The temporary imports were removed, validation passed without deprecation
+warnings and the final full plan reported no changes.
+
 ## Configuration — env.tfvars
 
 All secrets and environment-specific values go in `env.tfvars` (not committed to git).

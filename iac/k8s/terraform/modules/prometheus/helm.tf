@@ -7,7 +7,7 @@
 
 resource "helm_release" "prometheus" {
   name             = var.release_name
-  namespace        = kubernetes_namespace.monitoring.metadata[0].name
+  namespace        = kubernetes_namespace_v1.monitoring.metadata[0].name
   create_namespace = false
   repository       = "https://prometheus-community.github.io/helm-charts"
   chart            = "prometheus"

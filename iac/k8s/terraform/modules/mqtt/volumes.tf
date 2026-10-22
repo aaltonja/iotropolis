@@ -1,4 +1,20 @@
-resource "kubernetes_persistent_volume" "mosquitto_data" {
+removed {
+  from = kubernetes_persistent_volume.mosquitto_data
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = kubernetes_persistent_volume_claim.mosquitto_data_claim
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+resource "kubernetes_persistent_volume_v1" "mosquitto_data" {
   metadata {
     name = "${var.release_name}-data"
   }
@@ -18,7 +34,7 @@ resource "kubernetes_persistent_volume" "mosquitto_data" {
   }
 }
 
-resource "kubernetes_persistent_volume_claim" "mosquitto_data_claim" {
+resource "kubernetes_persistent_volume_claim_v1" "mosquitto_data_claim" {
   metadata {
     name      = "${var.release_name}-data"
     namespace = var.namespace

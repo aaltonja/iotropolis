@@ -55,7 +55,7 @@ locals {
 
 resource "helm_release" "grafana" {
   name             = var.release_name
-  namespace        = kubernetes_namespace.grafana.metadata[0].name
+  namespace        = kubernetes_namespace_v1.grafana.metadata[0].name
   create_namespace = false
   repository       = "https://grafana-community.github.io/helm-charts"
   chart            = "grafana"

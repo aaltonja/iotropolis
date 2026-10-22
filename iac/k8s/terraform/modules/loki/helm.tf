@@ -6,7 +6,7 @@
 
 resource "helm_release" "loki" {
   name             = var.loki_release_name
-  namespace        = kubernetes_namespace.logging.metadata[0].name
+  namespace        = kubernetes_namespace_v1.logging.metadata[0].name
   create_namespace = false
   repository       = "https://grafana-community.github.io/helm-charts"
   chart            = "loki"
