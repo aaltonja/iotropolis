@@ -20,6 +20,12 @@ terraform apply -var-file=env.tfvars
 
 The S3 backend uses Terraform's native lockfile (`use_lockfile = true`) to serialize state operations. For the configured state key, the AWS principal needs `s3:GetObject`, `s3:PutObject`, and `s3:DeleteObject` on `k8s/terraform.tfstate.tflock`, in addition to the permissions needed to access the state object. Keep locking enabled; do not use `-lock=false` or force-unlock to work around contention. After changing backend configuration, run `terraform init -reconfigure` from this directory and resolve any AWS permission errors before planning or applying.
 
+The dependency lock file selects Helm provider **3.3.0**. Its update from 3.1.1
+was checked with `terraform init -lockfile=readonly`, `terraform validate` and a
+full production plan on 2026-10-22; the plan reported no changes, so no apply was
+needed. After pulling provider lock updates, run `terraform init` locally before
+planning. Provider updates do not themselves upgrade charts or restart pods.
+
 ## Configuration — env.tfvars
 
 All secrets and environment-specific values go in `env.tfvars` (not committed to git).
