@@ -14,3 +14,9 @@ variable "targets" {
   description = "List of HTTP(S) URLs to probe"
   type        = list(string)
 }
+
+variable "mtls_client_secret_name" {
+  description = "Existing Secret in the exporter namespace with tls.crt and tls.key for the http_2xx_mtls probe; null disables it"
+  type        = string
+  default     = null
+}

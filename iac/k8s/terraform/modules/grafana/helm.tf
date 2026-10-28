@@ -90,9 +90,9 @@ resource "helm_release" "grafana" {
     }
 
     securityContext = {
-      runAsUser    = 472
-      runAsGroup   = 472
-      fsGroup      = 472
+      runAsUser           = 472
+      runAsGroup          = 472
+      fsGroup             = 472
       fsGroupChangePolicy = "OnRootMismatch"
     }
 
@@ -270,10 +270,10 @@ resource "helm_release" "grafana" {
               {
                 # Fires when any pod emits >5 error/exception/fatal log lines in 5 min.
                 # Threshold of 5 avoids noise from benign one-off warnings.
-                uid       = "pod-error-logs"
-                title     = "Pod Error Logs"
-                condition = "C"
-                for       = "5m"
+                uid          = "pod-error-logs"
+                title        = "Pod Error Logs"
+                condition    = "C"
+                for          = "5m"
                 noDataState  = "OK"
                 execErrState = "Error"
                 labels = {
@@ -285,9 +285,9 @@ resource "helm_release" "grafana" {
                 }
                 data = [
                   {
-                    refId         = "A"
-                    datasourceUid = "loki"
-                    queryType     = "range"
+                    refId             = "A"
+                    datasourceUid     = "loki"
+                    queryType         = "range"
                     relativeTimeRange = { from = 300, to = 0 }
                     model = {
                       refId     = "A"
@@ -296,8 +296,8 @@ resource "helm_release" "grafana" {
                     }
                   },
                   {
-                    refId         = "B"
-                    datasourceUid = "__expr__"
+                    refId             = "B"
+                    datasourceUid     = "__expr__"
                     relativeTimeRange = { from = 300, to = 0 }
                     model = {
                       refId      = "B"
@@ -307,8 +307,8 @@ resource "helm_release" "grafana" {
                     }
                   },
                   {
-                    refId         = "C"
-                    datasourceUid = "__expr__"
+                    refId             = "C"
+                    datasourceUid     = "__expr__"
                     relativeTimeRange = { from = 300, to = 0 }
                     model = {
                       refId      = "C"
@@ -326,10 +326,10 @@ resource "helm_release" "grafana" {
               },
               {
                 # Fires immediately on any fatal/panic log line — these indicate crashes.
-                uid       = "pod-fatal-logs"
-                title     = "Pod Fatal/Panic Logs"
-                condition = "C"
-                for       = "0s"
+                uid          = "pod-fatal-logs"
+                title        = "Pod Fatal/Panic Logs"
+                condition    = "C"
+                for          = "0s"
                 noDataState  = "OK"
                 execErrState = "Error"
                 labels = {
@@ -341,9 +341,9 @@ resource "helm_release" "grafana" {
                 }
                 data = [
                   {
-                    refId         = "A"
-                    datasourceUid = "loki"
-                    queryType     = "range"
+                    refId             = "A"
+                    datasourceUid     = "loki"
+                    queryType         = "range"
                     relativeTimeRange = { from = 300, to = 0 }
                     model = {
                       refId     = "A"
@@ -352,8 +352,8 @@ resource "helm_release" "grafana" {
                     }
                   },
                   {
-                    refId         = "B"
-                    datasourceUid = "__expr__"
+                    refId             = "B"
+                    datasourceUid     = "__expr__"
                     relativeTimeRange = { from = 300, to = 0 }
                     model = {
                       refId      = "B"
@@ -363,8 +363,8 @@ resource "helm_release" "grafana" {
                     }
                   },
                   {
-                    refId         = "C"
-                    datasourceUid = "__expr__"
+                    refId             = "C"
+                    datasourceUid     = "__expr__"
                     relativeTimeRange = { from = 300, to = 0 }
                     model = {
                       refId      = "C"
@@ -726,7 +726,59 @@ resource "helm_release" "grafana" {
                     relativeTimeRange = { from = 600, to = 0 }
                     model = {
                       refId   = "A"
-                      expr    = "probe_success"
+                      expr    = "probe_success{job=\"blackbox-http\"}"
+                      instant = true
+                      range   = false
+                    }
+                  },
+                  {
+                    refId             = "B"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "B"
+                      type       = "reduce"
+                      reducer    = "last"
+                      expression = "A"
+                    }
+                  },
+                  {
+                    refId             = "C"
+                    datasourceUid     = "__expr__"
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId      = "C"
+                      type       = "threshold"
+                      expression = "B"
+                      conditions = [{
+                        evaluator = { type = "lt", params = [1] }
+                        operator  = { type = "and" }
+                      }]
+                    }
+                  }
+                ]
+              },
+              {
+                uid          = "infra-mtls-protection"
+                title        = "mTLS Protection Check Failed"
+                condition    = "C"
+                for          = "2m"
+                noDataState  = "NoData"
+                execErrState = "Error"
+                labels       = { severity = "critical" }
+                annotations = {
+                  summary     = "mTLS protection check failed: {{ \"{{\" }} $labels.instance {{ \"}}\" }}"
+                  description = "The certificate-free probe did not receive HTTP 403 for over 2 minutes. Check Cloudflare enforcement and probe connectivity; a 403 from another WAF rule can mask missing mTLS enforcement."
+                }
+                data = [
+                  {
+                    refId             = "A"
+                    datasourceUid     = "prometheus"
+                    queryType         = ""
+                    relativeTimeRange = { from = 600, to = 0 }
+                    model = {
+                      refId   = "A"
+                      expr    = "min by (instance) (probe_success{job=\"blackbox-mtls-denial\"} or up{job=\"blackbox-mtls-denial\"})"
                       instant = true
                       range   = false
                     }
@@ -778,7 +830,7 @@ resource "helm_release" "grafana" {
                     relativeTimeRange = { from = 600, to = 0 }
                     model = {
                       refId   = "A"
-                      expr    = "probe_duration_seconds"
+                      expr    = "probe_duration_seconds{job=\"blackbox-http\"}"
                       instant = true
                       range   = false
                     }
@@ -830,7 +882,7 @@ resource "helm_release" "grafana" {
                     relativeTimeRange = { from = 600, to = 0 }
                     model = {
                       refId   = "A"
-                      expr    = "probe_ssl_earliest_cert_expiry - time()"
+                      expr    = "probe_ssl_earliest_cert_expiry{job=\"blackbox-http\"} - time()"
                       instant = true
                       range   = false
                     }
@@ -874,7 +926,7 @@ resource "helm_release" "grafana" {
                 execErrState = "Error"
                 labels       = { severity = "warning" }
                 annotations = {
-                  summary     = "PVC running low: {{ \"{{\" }} $labels.persistentvolumeclaim {{ \"}}\" }}"
+                  summary = "PVC running low: {{ \"{{\" }} $labels.persistentvolumeclaim {{ \"}}\" }}"
                   # $values.B.Value can be nil when a series has no data in the window;
                   # use $values.B (string form) which is nil-safe and won't crash humanizePercentage.
                   description = "{{ \"{{\" }} $values.B {{ \"}}\" }} free on PVC {{ \"{{\" }} $labels.persistentvolumeclaim {{ \"}}\" }} in namespace {{ \"{{\" }} $labels.namespace {{ \"}}\" }}"

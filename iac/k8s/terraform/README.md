@@ -154,10 +154,171 @@ All alerts are routed to Telegram via a provisioned Grafana contact point with a
 | `Pod Crash Looping` | Pod restarting frequently |
 | `Pod Not Ready` | Pod in Failed/Unknown phase for 5m |
 | `Endpoint Down` | Blackbox probe failure for 2m |
+| `mTLS Protection Check Failed` | Certificate-free probe fails to return HTTP 403, or its scrape fails, for 2m |
 | `Slow Endpoint Response` | Response time > 3s for 5m |
 | `SSL Certificate Expiring Soon` | TLS cert expires within 14 days |
 | `Pod Error Logs` | > 5 error/exception lines in 5m |
 | `Pod Fatal/Panic Logs` | Any fatal/panic log line |
+
+### Public monitoring probe with mTLS
+
+The public `https://monitoring.<root_domain>` and `https://z2m.<root_domain>`
+endpoints use the Blackbox Exporter `http_2xx_mtls` module, sharing the
+`blackbox-monitoring-mtls` Secret. Home Assistant and Nextcloud retain
+`http_2xx` without a client certificate. The existing job and instance labels
+are preserved so dashboards and alerts continue to use the same series. Both
+modules verify server TLS.
+
+Before applying this configuration, create the `blackbox-monitoring-mtls` TLS
+Secret in the existing `monitoring` namespace using a dedicated Cloudflare
+client certificate. Keep the PEM files outside the repository:
+
+```bash
+set -o pipefail
+kubectl --kubeconfig ~/repos/omat/iotropolis/iotropolis.yaml -n monitoring \
+  create secret tls blackbox-monitoring-mtls \
+  --cert="$HOME/Desktop/pi.pem" --key="$HOME/Desktop/pi.key" \
+  --dry-run=client -o yaml \
+  | kubectl --kubeconfig ~/repos/omat/iotropolis/iotropolis.yaml \
+      -n monitoring apply --server-side -f -
+```
+
+The Secret is managed outside Terraform: only its name is passed to the
+Blackbox Exporter module through `mtls_client_secret_name`. Do not put its
+contents in Terraform variables, state, Helm values, Git, or chat. Back up the
+credential securely; a fresh cluster needs the Secret recreated before rollout.
+Without the Secret, the exporter cannot mount its certificate volume.
+
+The chart mounts the Secret read-only, with permissions limited to the exporter
+user/group. Prometheus selects the module with a per-target `__param_module`
+label via `blackbox_target_modules`. The private key is not mounted into
+Prometheus or used for endpoints assigned to `http_2xx`.
+
+Cloudflare hostname mTLS and enforcement rules are managed separately from
+Terraform. Enable mTLS for each protected hostname and ensure its enforcement
+rule rejects missing, invalid, or revoked client certificates. If rules restrict
+certificate fingerprints, authorize the shared exporter certificate for both
+monitoring and Z2M. Deploying a probe that presents a certificate does not by
+itself require clients to present certificates at Cloudflare.
+
+Review a normal Terraform plan before applying. After rollout, verify the actual
+exporter returns `probe_success 1` for both public monitoring and Z2M URLs using
+`http_2xx_mtls`, Home Assistant and Nextcloud still use `http_2xx`, and a request
+without a client certificate to each protected hostname is blocked after
+Cloudflare enforcement is enabled. The existing certificate-expiry alert checks
+the server certificate, not this client certificate: track the client expiry
+and renew before it expires.
+
+#### Continuous certificate-free protection checks
+
+The separate Prometheus job `blackbox-mtls-denial` probes both entries in
+`local.mtls_endpoints` without a client certificate using `http_403`. It accepts
+only HTTP 403, does not follow redirects, and verifies server TLS. HTTP 200,
+redirects, other status codes, and connection failures fail this check.
+Authenticated availability checks remain in `blackbox-http`; existing uptime,
+latency, and server-certificate alerts are scoped to that job.
+
+Grafana's critical `mTLS Protection Check Failed` alert fires after 2 minutes
+of a failed denial probe or failed scrape, through the existing Telegram
+notification route. Missing all data and query errors remain explicit Grafana
+NoData/Error states. Inspect both
+`probe_success{job="blackbox-mtls-denial"}` and
+`probe_http_status_code{job="blackbox-mtls-denial"}` when troubleshooting.
+Passing denial probes report `probe_success 1` with HTTP status 403.
+
+These probes must originate from a Finnish egress IP allowed by the separate
+country rule. Otherwise that rule can return 403 and mask missing mTLS
+enforcement. Even from Finland, another WAF rule can produce 403: this check
+proves denial, not which rule caused it. Use Cloudflare Security Events to
+attribute blocks. A controlled non-Finnish test with a valid client certificate
+is needed to verify the country restriction separately.
+
+Deployed and verified on 2026-10-28: Prometheus recorded HTTP 403 and
+`probe_success 1` for both denial targets, while fresh authenticated probes
+returned HTTP 200 and `probe_success 1`. A control probe using `http_403`
+against Home Assistant's HTTP 200 response correctly returned `probe_success 0`.
+Grafana provisioned the protection alert and evaluated it as healthy/inactive.
+
+#### Renewal and planned rotation
+
+1. Check the current client certificate's expiry and record its SHA-256
+   fingerprint for identification (neither command prints the private key):
+
+   ```bash
+   openssl x509 -in "$HOME/Desktop/pi.pem" -noout -dates -fingerprint -sha256
+   ```
+
+2. Issue a replacement client certificate in Cloudflare under **SSL/TLS >
+   Client Certificates**. If an enforcement rule allows specific fingerprints,
+   authorize the replacement too. Store the new certificate and key securely.
+3. Test the replacement against the public login page before uploading it:
+
+   ```bash
+   curl --cert "$HOME/Desktop/pi.pem" --key "$HOME/Desktop/pi.key" \
+     --output /dev/null --write-out 'HTTP %{http_code}\n' \
+     --max-time 30 https://monitoring.iotropolis.fi/login
+   ```
+
+   Expect HTTP 200. Also test `https://z2m.iotropolis.fi` with the replacement.
+   Adjust file paths if the replacement has different names.
+4. Rerun the Secret creation/update command above with the replacement files.
+   Restart the exporter to ensure it loads the new credential:
+
+   ```bash
+   kubectl --kubeconfig ~/repos/omat/iotropolis/iotropolis.yaml -n monitoring \
+     rollout restart deployment/blackbox-exporter-prometheus-blackbox-exporter
+   kubectl --kubeconfig ~/repos/omat/iotropolis/iotropolis.yaml -n monitoring \
+     rollout status deployment/blackbox-exporter-prometheus-blackbox-exporter \
+     --timeout=120s
+   ```
+
+5. Confirm Prometheus records
+   `probe_success{job="blackbox-http",instance="https://monitoring.iotropolis.fi"}`
+   as `1`, and check the same query with `instance="https://z2m.iotropolis.fi"`.
+   A ready pod alone does not prove the public probes succeed.
+6. Revoke the old certificate in Cloudflare's **Client Certificates** page.
+   Remove its fingerprint from any explicit allow rules. Verify the old
+   certificate is denied, the new probe still succeeds, and requests without
+   a certificate remain blocked.
+
+Rotation or revocation of this shared certificate affects both monitoring and
+Z2M probes. Updating the Secret does not require a Terraform apply. Never disable
+mTLS or server TLS verification to fix a probe.
+
+#### Emergency revocation and recovery
+
+If the private key is exposed, revoke the affected certificate in Cloudflare
+immediately rather than waiting for a replacement. Remove any explicit allow
+rule for that certificate and verify it no longer grants access. Deleting the
+Kubernetes Secret or local files alone does not revoke a certificate.
+
+The public probe will fail until a replacement is authorized, uploaded to the
+Secret, and loaded by the exporter using the rotation steps above. This outage
+is expected; do not bypass the mTLS requirement to suppress the alert. Revoking
+a certificate shared with another client also removes that client's access.
+
+For cluster recovery, recreate the `monitoring` namespace through the normal
+provisioning workflow, restore the Secret from securely backed-up PEM files
+before the exporter rollout, and verify probe success. If those files are
+unavailable, issue a new client certificate and revoke the lost one. Terraform
+cannot recover the credential because it stores only the Secret's name.
+
+Deployed and verified on 2026-10-28: the reviewed plan updated only the
+Prometheus and Blackbox Exporter releases in place. The exporter returned HTTP
+200 and `probe_success 1` for the public monitoring URL, and Prometheus recorded
+the successful result using `http_2xx_mtls`. Other targets retained `http_2xx`
+and all four endpoint probes succeeded. Requests without a client certificate
+still returned HTTP 403. A post-apply full Terraform plan reported no changes.
+
+Z2M's probe was subsequently switched to `http_2xx_mtls` on 2026-10-28 using the
+same Secret. Only the Prometheus release needed an in-place update. The exporter
+returned HTTP 200 and `probe_success 1`, and Prometheus recorded a successful
+Z2M scrape with `module=http_2xx_mtls`. The post-apply plan reported no changes.
+Cloudflare enforcement was subsequently enabled and verified on 2026-10-28:
+both Z2M and monitoring returned HTTP 403 without a client certificate, while
+fresh exporter probes using the shared certificate returned HTTP 200 and
+`probe_success 1` for both endpoints. The separate Finland-only WAF restriction
+has not been verified from a non-Finnish connection.
 
 ## Home Assistant — manual settings
 
@@ -224,9 +385,9 @@ Alertmanager **0.34.1**, kube-state-metrics **2.20.0**, node-exporter **1.12.1**
 The upgrade preserved the existing monitoring PVCs. After upgrades, verify all
 scrape targets and evaluate the PromQL expressions provisioned by the Grafana
 module; successful scraping alone does not prove endpoint probes succeed.
-Z2M's public probe currently fails intentionally after its Cloudflare Tunnel
-route was removed. The monitored endpoint list still needs a separate decision
-about private Z2M monitoring.
+At that update, Z2M's public probe failed after its Cloudflare Tunnel route was
+removed. Public probing was subsequently restored; its mTLS probe configuration
+and Cloudflare enforcement status are documented above.
 
 The backup image now uses Alpine **3.24**. Set the gitignored `backup_image_tag`
 to the published ARM64 build tag (`sha-ce76ece` for this update) and review a
