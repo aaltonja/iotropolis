@@ -1,7 +1,7 @@
 FROM alpine:3.24
 
 # Set arguments for products and versions
-ARG KUBECTL_VERSION=v1.36.1
+ARG KUBECTL_VERSION=v1.37.2
 # TARGETARCH is set automatically by Docker buildx ("amd64" or "arm64")
 ARG TARGETARCH
 
