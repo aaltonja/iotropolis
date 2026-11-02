@@ -18,7 +18,7 @@ microk8s_addons:
 microk8s_container_log_max_size: "10Mi"
 microk8s_container_log_max_files: 5
 
-cloudflared_image: "cloudflare/cloudflared:2026.10.3"
+cloudflared_image: "cloudflare/cloudflared:2026.10.7"
 
 # Sensitive vars — store the actual token in an ansible-vault encrypted file:
 #   ansible-vault encrypt_string 'your-token-here' --name 'vault_cloudflared_tunnel_token'
