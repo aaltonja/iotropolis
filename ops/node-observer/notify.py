@@ -20,9 +20,24 @@ def outcome_path(state, invocation):
 
 def stage_name(value):
     stage = value.split("-", 1)[0]
-    if stage not in ("collector", "review"):
-        raise argparse.ArgumentTypeError("Notification stage must be collector or review")
+    if stage not in ("collector", "review", "deploy"):
+        raise argparse.ArgumentTypeError("Notification stage must be collector, review, or deploy")
     return stage
+
+
+def deployment_message(result, repository, run_id, attempt):
+    if result not in ("success", "failure", "cancelled"):
+        raise ValueError("Invalid deployment result")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+        raise ValueError("Invalid repository")
+    if not re.fullmatch(r"[1-9][0-9]*", run_id) or not re.fullmatch(r"[1-9][0-9]*", attempt):
+        raise ValueError("Invalid deployment run")
+    status = {"success": "completed", "failure": "failed", "cancelled": "cancelled"}[result]
+    return (
+        f"Terraform deployment: {status}.\n"
+        f"https://github.com/{repository}/actions/runs/{run_id}/attempts/{attempt}\n"
+        "Terraform logs remain on the Pi. Application health is not verified by this notification."
+    )
 
 
 def message(stage, result, outcome, repository):
@@ -77,8 +92,21 @@ def main():
     parser.add_argument("--stage", type=stage_name, required=True)
     parser.add_argument("--state", type=Path, default=Path("/var/lib/node-observer"))
     parser.add_argument("--repository", default="aaltonja/iotropolis")
+    parser.add_argument("--credentials", type=Path)
+    parser.add_argument("--result", choices=("success", "failure", "cancelled"))
+    parser.add_argument("--run-id")
+    parser.add_argument("--attempt")
     arguments = parser.parse_args()
     try:
+        if arguments.stage == "deploy":
+            text = deployment_message(
+                arguments.result, arguments.repository, arguments.run_id, arguments.attempt
+            )
+            if arguments.credentials is None:
+                raise ValueError("Deployment credentials directory is required")
+            send(arguments.credentials, text)
+            print("deployment: Telegram status delivered")
+            return
         result = os.environ["MONITOR_SERVICE_RESULT"]
         if arguments.stage == "collector" and result == "success":
             return
@@ -94,7 +122,7 @@ def main():
             receipt.unlink(missing_ok=True)
         print("node-observer: Telegram status delivered")
     except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
-        print(f"node-observer: notification failed ({type(error).__name__}); check notification configuration", file=sys.stderr)
+        print(f"{arguments.stage}: notification failed ({type(error).__name__}); check notification configuration", file=sys.stderr)
         sys.exit(1)
 
 

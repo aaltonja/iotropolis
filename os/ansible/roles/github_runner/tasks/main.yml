@@ -36,6 +36,7 @@
           - curl
           - ca-certificates
           - unzip
+          - python3
           - libicu74
           - libssl3t64
           - libkrb5-3
@@ -133,6 +134,59 @@
             owner: github-runner
             group: github-runner
             creates: /var/lib/github-runner/runner/config.sh
+
+    - name: Create deployment notification directory
+      ansible.builtin.file:
+        path: /opt/iotropolis-deploy
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install deployment notifier
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../ops/node-observer/notify.py"
+        dest: /opt/iotropolis-deploy/notify.py
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Validate deployment Telegram credentials
+      ansible.builtin.assert:
+        that:
+          - vault_node_observer_telegram_token | default('') | length > 0
+          - vault_node_observer_telegram_chat_id | default('') | string | length > 0
+        fail_msg: Deployment notifications require the existing vault Telegram token and chat ID.
+      when: github_runner_telegram_enabled | bool
+      no_log: true
+
+    - name: Create private deployment notification credentials directory
+      ansible.builtin.file:
+        path: /var/lib/github-runner/.config/iotropolis/telegram
+        state: directory
+        owner: github-runner
+        group: github-runner
+        mode: "0700"
+      when: github_runner_telegram_enabled | bool
+
+    - name: Install deployment Telegram credentials
+      ansible.builtin.copy:
+        content: "{{ item.value }}"
+        dest: "/var/lib/github-runner/.config/iotropolis/telegram/{{ item.name }}"
+        owner: github-runner
+        group: github-runner
+        mode: "0600"
+      loop:
+        - { name: telegram-token, value: "{{ vault_node_observer_telegram_token }}" }
+        - { name: telegram-chat-id, value: "{{ vault_node_observer_telegram_chat_id | string }}" }
+      when: github_runner_telegram_enabled | bool
+      no_log: true
+
+    - name: Remove deployment notification credentials when disabled
+      ansible.builtin.file:
+        path: /var/lib/github-runner/.config/iotropolis/telegram
+        state: absent
+      when: not github_runner_telegram_enabled | bool
 
     - name: Install service entry point
       ansible.builtin.copy:

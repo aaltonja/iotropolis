@@ -13,6 +13,28 @@ import notify
 
 
 class NotificationTests(unittest.TestCase):
+    def test_deployment_results_and_safe_content(self):
+        for result, label in (("success", "completed"), ("failure", "failed"), ("cancelled", "cancelled")):
+            text = notify.deployment_message(result, "aaltonja/iotropolis", "123", "2")
+            self.assertIn(f"deployment: {label}", text)
+            self.assertIn("/actions/runs/123/attempts/2", text)
+            self.assertIn("health is not verified", text)
+        for args in (
+            ("unknown", "aaltonja/iotropolis", "123", "1"),
+            ("success", "invalid\ntext", "123", "1"),
+            ("success", "aaltonja/iotropolis", "../secret", "1"),
+        ):
+            with self.assertRaises(ValueError):
+                notify.deployment_message(*args)
+
+    def test_deployment_cli_does_not_require_observer_environment(self):
+        with patch.dict(os.environ, {}, clear=True), patch("sys.argv", [
+            "notify.py", "--stage", "deploy", "--result", "failure",
+            "--credentials", "/private/credentials", "--run-id", "123", "--attempt", "1",
+        ]), patch.object(notify, "send") as sender:
+            notify.main()
+        self.assertIn("deployment: failed", sender.call_args.args[1])
+
     def test_handler_instance_keeps_trigger_sources_separate(self):
         self.assertEqual(notify.stage_name("review-success-node-observer.service"), "review")
         self.assertEqual(notify.stage_name("review-failure-node-observer.service"), "review")

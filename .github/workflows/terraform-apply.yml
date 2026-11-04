@@ -53,3 +53,18 @@ jobs:
             -parallelism=2 -var-file="$HOME/.config/iotropolis/env.tfvars" \
             > "$log_dir/apply.log" 2>&1
           echo "Terraform apply completed. Logs remain private on the Pi."
+
+      - name: Notify deployment result on Telegram
+        if: always()
+        env:
+          DEPLOY_RESULT: ${{ job.status }}
+        run: |
+          credentials="$HOME/.config/iotropolis/telegram"
+          if [ ! -d "$credentials" ]; then
+            echo "::notice::Deployment Telegram notifications are disabled (credentials directory absent)."
+            exit 0
+          fi
+          python3 /opt/iotropolis-deploy/notify.py --stage deploy \
+            --credentials "$credentials" --result "$DEPLOY_RESULT" \
+            --repository "$GITHUB_REPOSITORY" --run-id "$GITHUB_RUN_ID" \
+            --attempt "$GITHUB_RUN_ATTEMPT"

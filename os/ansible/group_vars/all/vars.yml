@@ -42,6 +42,7 @@ node_observer_copilot_model: "auto"
 # Registered and provisioned; production plan verified before enabling.
 github_runner_enabled: true
 github_runner_service_enabled: true
+github_runner_telegram_enabled: true
 github_runner_version: "2.338.2"
 github_runner_sha256: "670adb2f268fe21dcbb58b3db0e0aa9d5b3bddfe2c651481336e561ff86de945"
 github_runner_terraform_version: "1.17.1"
