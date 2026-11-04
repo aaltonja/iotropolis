@@ -588,7 +588,9 @@ with **7 daily, 4 weekly and 3 monthly** recovery points. Unchanged file chunks
 are shared between snapshots; those counts are not full independent copies.
 The repository password must be stored outside the Pi as well as in the
 encrypted Ansible vault. Losing it makes the backups unrecoverable.
-This target is **not provisioned or enabled by the legacy safety fix**.
+The [separate storage foundation](../../backups/terraform/README.md) is now
+provisioned and tested with synthetic data only. Production application backup
+orchestration and scheduled retention are **not enabled yet**.
 
 Bucket settings were verified read-only using the local `iotropolis` AWS
 profile: **eu-north-1**, all four public-access blocks enabled, default SSE-S3
@@ -597,7 +599,9 @@ covering every object**. The Kubernetes backup identity cannot inspect these
 settings. Do not initialize Restic in this bucket: its lifecycle would delete
 chunks still referenced by retained snapshots. Prefer a separate private
 backup bucket with no age-based expiration or offline archive transitions;
-leave the legacy bucket policy unchanged.
+leave the legacy bucket policy unchanged. The new dedicated bucket has been
+created with these protections; its only lifecycle rule aborts incomplete
+multipart uploads after seven days.
 
 Restic needs old chunks available for normal maintenance as well as recovery.
 S3 Standard is selected to avoid retrieval

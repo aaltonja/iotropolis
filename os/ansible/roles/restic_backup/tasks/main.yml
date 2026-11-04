@@ -1,0 +1,65 @@
+---
+- name: Configure Restic foundation
+  when: restic_backup_enabled | bool
+  block:
+    - name: Validate backup configuration
+      ansible.builtin.assert:
+        that:
+          - vault_restic_repository is defined
+          - vault_restic_repository is match('^s3:s3\.eu-north-1\.amazonaws\.com/[a-z0-9.-]+/repository$')
+          - vault_restic_aws_access_key_id is defined
+          - vault_restic_aws_access_key_id | length > 0
+          - vault_restic_aws_secret_access_key is defined
+          - vault_restic_aws_secret_access_key | length > 0
+          - vault_restic_password is defined
+          - vault_restic_password | length >= 32
+        fail_msg: Restic requires a private Stockholm repository and vault-managed credentials/password.
+      no_log: true
+
+    - name: Install distribution-maintained Restic
+      ansible.builtin.apt:
+        name:
+          - restic
+          - ca-certificates
+        state: present
+        update_cache: true
+        lock_timeout: 900
+
+    - name: Create root-only backup directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+      loop:
+        - /etc/iotropolis-backup
+        - /var/lib/iotropolis-backup
+        - /var/cache/iotropolis-backup
+
+    - name: Install private backup configuration
+      ansible.builtin.copy:
+        content: "{{ item.value }}"
+        dest: "/etc/iotropolis-backup/{{ item.name }}"
+        owner: root
+        group: root
+        mode: "0600"
+      loop:
+        - name: repository
+          value: "{{ vault_restic_repository }}"
+        - name: access-key-id
+          value: "{{ vault_restic_aws_access_key_id }}"
+        - name: secret-access-key
+          value: "{{ vault_restic_aws_secret_access_key }}"
+        - name: password
+          value: "{{ vault_restic_password }}"
+      no_log: true
+      diff: false
+
+    - name: Install root-owned Restic wrapper
+      ansible.builtin.copy:
+        src: iotropolis-restic
+        dest: /usr/local/sbin/iotropolis-restic
+        owner: root
+        group: root
+        mode: "0700"
