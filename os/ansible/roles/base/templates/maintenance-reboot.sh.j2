@@ -1,0 +1,30 @@
+#!/bin/bash
+set -euo pipefail
+
+[[ -f /var/run/reboot-required ]] || exit 0
+hour=$(TZ={{ node_timezone | quote }} date +%H)
+if [[ "$hour" != 03 && "$hour" != 04 ]]; then
+    echo "Reboot deferred: outside the maintenance window."
+    exit 0
+fi
+
+for service in apt-daily.service apt-daily-upgrade.service; do
+    if systemctl is-active --quiet "$service"; then
+        echo "Reboot deferred: $service is active."
+        exit 0
+    fi
+done
+
+if pgrep -f '[/]Runner.Worker|^(/usr/bin/)?(apt|apt-get|dpkg|unattended-upgrade)( |$)' >/dev/null; then
+    echo "Reboot deferred: a runner job or package operation is active."
+    exit 0
+else
+    result=$?
+    if [[ "$result" != 1 ]]; then
+        echo "Cannot check active processes; refusing reboot." >&2
+        exit "$result"
+    fi
+fi
+
+echo "Rebooting for installed package updates."
+/usr/sbin/shutdown -r now

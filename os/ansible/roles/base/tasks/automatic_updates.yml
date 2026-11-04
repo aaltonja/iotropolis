@@ -1,0 +1,115 @@
+---
+- name: Install unattended upgrade support
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: present
+    lock_timeout: 900
+
+- name: Configure daily unattended updates and allowed origins
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/99iotropolis-upgrades
+    content: |
+      APT::Periodic::Enable "1";
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+      #clear Unattended-Upgrade::Allowed-Origins;
+      #clear Unattended-Upgrade::Origins-Pattern;
+      Unattended-Upgrade::Allowed-Origins {
+        "${distro_id}:${distro_codename}";
+        "${distro_id}:${distro_codename}-security";
+        "${distro_id}:${distro_codename}-updates";
+        "${distro_id}ESMApps:${distro_codename}-apps-security";
+        "${distro_id}ESM:${distro_codename}-infra-security";
+        "Docker:${distro_codename}";
+      };
+      Unattended-Upgrade::Automatic-Reboot "false";
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Create apt timer override directories
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.timer.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - apt-daily
+    - apt-daily-upgrade
+
+- name: Schedule apt maintenance in local time
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}.timer.d/iotropolis.conf"
+    content: |
+      [Timer]
+      OnCalendar=
+      OnCalendar=*-*-* {{ item.time }} {{ node_timezone }}
+      RandomizedDelaySec=0
+      Persistent=false
+      AccuracySec=1min
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - { name: apt-daily, time: "03:00:00" }
+    - { name: apt-daily-upgrade, time: "03:15:00" }
+  notify: Reload automatic update timers
+
+- name: Install guarded maintenance reboot command
+  ansible.builtin.template:
+    src: maintenance-reboot.sh.j2
+    dest: /usr/local/sbin/iotropolis-maintenance-reboot
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install maintenance reboot service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/iotropolis-maintenance-reboot.service
+    content: |
+      [Unit]
+      Description=Reboot for package updates during the maintenance window
+      ConditionPathExists=/var/run/reboot-required
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/iotropolis-maintenance-reboot
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload automatic update timers
+
+- name: Install maintenance reboot timer
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/iotropolis-maintenance-reboot.timer
+    content: |
+      [Unit]
+      Description=Daily package reboot check at 04:45
+
+      [Timer]
+      OnCalendar=*-*-* 04:45:00 {{ node_timezone }}
+      RandomizedDelaySec=0
+      Persistent=false
+      AccuracySec=1min
+
+      [Install]
+      WantedBy=timers.target
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload automatic update timers
+
+- name: Reload units before enabling timers
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable maintenance timers without running updates now
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - apt-daily.timer
+    - apt-daily-upgrade.timer
+    - iotropolis-maintenance-reboot.timer
+  when: not ansible_check_mode
