@@ -39,9 +39,9 @@ node_observer_copilot_version: "v1.0.92"
 node_observer_copilot_sha256: "634d5200d96c17f01357637a166bb303744e8ca965550d6bbcb72b52b5e3c6a4"
 node_observer_copilot_model: "auto"
 
-# Install first; register manually and provision deploy credentials before starting.
-github_runner_enabled: false
-github_runner_service_enabled: false
+# Registered and provisioned; production plan verified before enabling.
+github_runner_enabled: true
+github_runner_service_enabled: true
 github_runner_version: "2.338.2"
 github_runner_sha256: "670adb2f268fe21dcbb58b3db0e0aa9d5b3bddfe2c651481336e561ff86de945"
 github_runner_terraform_version: "1.17.1"
