@@ -14,6 +14,8 @@ iotropolis/
     install.sh          # Legacy manual reference runbook (superseded by Ansible)
     ansible/            # Automated node provisioning — see os/ansible/README.md
   iac/
+    backups/
+      terraform/        # Private encrypted-backup S3 storage; manually applied
     k8s/
       terraform/        # Kubernetes workloads via Terraform + Helm — see iac/k8s/terraform/README.md
 ```
@@ -24,6 +26,7 @@ iotropolis/
 |---|---|---|
 | Physical node OS | Ansible | [os/ansible/README.md](os/ansible/README.md) |
 | Kubernetes workloads | Terraform + Helm; merged changes applied by a Pi-hosted GitHub Actions runner | [iac/k8s/terraform/README.md](iac/k8s/terraform/README.md) |
+| Encrypted backup foundation | Restic + dedicated private AWS S3 bucket; no schedule yet | [iac/backups/terraform/README.md](iac/backups/terraform/README.md) |
 | Dependency updates | Renovate | [.github/renovate.json](.github/renovate.json) |
 | Workflow validation | actionlint with the Pi runner label declared in `.github/actionlint.yaml` | [.github/workflows/](.github/workflows/) |
 | Agent GitHub access | GitHub MCP server | [.mcp.json](.mcp.json) |

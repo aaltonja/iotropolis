@@ -52,6 +52,7 @@ ansible-playbook -i inventory.yml playbook.yml --tags microk8s --ask-vault-pass
 | `cloudflared` | Runs `cloudflared` as a named Docker container with `restart=always` |
 | `node_observer` | Opt-in weekly Pi-hosted maintenance review of sanitized metrics, structured events and workload status with finding/PR follow-up; no raw logs or live changes. See [setup and recovery](../../ops/node-observer/README.md) |
 | `github_runner` | Opt-in Ubuntu 24.04 ARM64 GitHub Actions runner for merged Terraform changes; dedicated user without sudo, Docker, or MicroK8s group membership. Registration and deploy credentials are provisioned separately. See [deployment setup](../../iac/k8s/terraform/README.md#automated-deployment) |
+| `restic_backup` | Opt-in Restic foundation: distribution package, root-only encrypted-backup credentials and wrapper. No timer or automatic repository initialization |
 
 ## Configuration
 
@@ -89,11 +90,49 @@ All non-secret variables are in [`group_vars/all/vars.yml`](group_vars/all/vars.
 | `github_runner_sha256` | See `vars.yml` | Verified SHA-256 of the initial runner archive; update together with the version |
 | `github_runner_terraform_version` | `1.17.1` | Terraform installed on the Pi for manual deployment checks; keep aligned with both Terraform workflows |
 | `github_runner_terraform_sha256` | See `vars.yml` | SHA-256 from the official Terraform Linux ARM64 release checksums; update with the Terraform version |
+| `restic_backup_enabled` | `true` | Foundation installed on the current Pi; does not initialize, schedule, delete or disable existing backups |
+| `vault_restic_repository` | No default (encrypted vault) | S3 URL for the dedicated private Stockholm repository |
+| `vault_restic_aws_access_key_id` | No default (encrypted vault) | Dedicated backup identity access key ID |
+| `vault_restic_aws_secret_access_key` | No default (encrypted vault) | Dedicated backup identity secret access key |
+| `vault_restic_password` | No default (encrypted vault) | At least 32 characters; store separately in an off-node password manager before ingesting production data |
 
 The runner is enabled on the existing Pi after a successful production apply
 with no resource changes. When provisioning a fresh host, override
 `github_runner_service_enabled=false` until registration, credentials, and
 the initial plan have been verified; then enable the service.
+
+## Restic foundation
+
+Provision [the separate S3 stack](../../iac/backups/terraform/README.md), add
+the four `vault_restic_*` values to the encrypted vault, and apply only this
+role:
+
+```bash
+cd os/ansible
+ansible-playbook playbook.yml --tags restic_backup -e restic_backup_enabled=true
+```
+
+Root uses `sudo /usr/local/sbin/iotropolis-restic <command>` on the Pi.
+The wrapper loads root-only files without sourcing shell code and always uses
+S3 Standard. Credentials, password and local Restic cache are root-only.
+There is deliberately no systemd backup timer, automatic repository creation,
+retention execution or workload interruption at this stage. Setting
+`restic_backup_enabled=false` skips provisioning but does not erase existing
+files or backups.
+
+Save the Restic password to a password manager outside the Pi. The encrypted
+vault in Git is an additional recovery copy, dependent on its own vault
+password. Never paste either password in chat, issues, PRs or logs.
+Losing the Restic password makes the encrypted backups unrecoverable.
+Legacy tar/SQL jobs remain separate and are not client-side encrypted.
+
+The current Pi has the foundation installed and a version-2 S3 repository
+initialized. A synthetic 64 KiB fixture passed encrypted backup, full repository
+check and byte-for-byte restore. A second unchanged backup added zero data
+bytes. The 7/4/3 retention command was dry-run only. These checks do **not**
+establish production recovery readiness: no application data has been ingested,
+no schedule exists, and the password must still be copied to the user's
+password manager before production use.
 
 ## Automatic OS package maintenance
 
