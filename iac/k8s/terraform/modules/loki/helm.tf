@@ -113,9 +113,9 @@ resource "helm_release" "loki" {
       }
 
       persistence = {
-        enabled          = true
-        storageClass     = "microk8s-hostpath"
-        size             = var.storage_size
+        enabled      = true
+        storageClass = "microk8s-hostpath"
+        size         = var.storage_size
       }
     }
 

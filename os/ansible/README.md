@@ -51,6 +51,7 @@ ansible-playbook -i inventory.yml playbook.yml --tags microk8s --ask-vault-pass
 | `zsh` | Sets ZSH as default shell, installs oh-my-zsh, configures theme and plugins, adds `kubectl` alias |
 | `cloudflared` | Runs `cloudflared` as a named Docker container with `restart=always` |
 | `node_observer` | Opt-in weekly Pi-hosted maintenance review of sanitized metrics, structured events and workload status with finding/PR follow-up; no raw logs or live changes. See [setup and recovery](../../ops/node-observer/README.md) |
+| `github_runner` | Opt-in Ubuntu 24.04 ARM64 GitHub Actions runner for merged Terraform changes; dedicated user without sudo, Docker, or MicroK8s group membership. Registration and deploy credentials are provisioned separately. See [deployment setup](../../iac/k8s/terraform/README.md#automated-deployment) |
 
 ## Configuration
 
@@ -81,6 +82,17 @@ All non-secret variables are in [`group_vars/all/vars.yml`](group_vars/all/vars.
 | `node_observer_copilot_model` | `auto` | Copilot model for reviews; `auto` lets Copilot choose. A specific model must be selectable for the Copilot token, otherwise the CLI reports it as not available |
 | `vault_node_observer_copilot_token` | No default (encrypted vault) | Fine-grained PAT with Copilot Requests permission; required when enabled |
 | `vault_node_observer_github_token` | No default (encrypted vault) | Repo-scoped Contents and Pull requests write PAT; required when enabled |
+| `github_runner_enabled` | `true` | Runner is installed on the current Pi; false stops/disables its service without deleting credentials |
+| `github_runner_service_enabled` | `true` | Keep the registered runner running; set false when bootstrapping a new host until registration and deploy credentials are ready |
+| `github_runner_version` | `2.338.2` | Initial Linux ARM64 runner release; existing installations self-update and are not overwritten or downgraded by this role |
+| `github_runner_sha256` | See `vars.yml` | Verified SHA-256 of the initial runner archive; update together with the version |
+| `github_runner_terraform_version` | `1.17.1` | Terraform installed on the Pi for manual deployment checks; keep aligned with both Terraform workflows |
+| `github_runner_terraform_sha256` | See `vars.yml` | SHA-256 from the official Terraform Linux ARM64 release checksums; update with the Terraform version |
+
+The runner is enabled on the existing Pi after a successful production apply
+with no resource changes. When provisioning a fresh host, override
+`github_runner_service_enabled=false` until registration, credentials, and
+the initial plan have been verified; then enable the service.
 
 ## API authorization
 

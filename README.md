@@ -23,13 +23,20 @@ iotropolis/
 | Layer | Tooling | Docs |
 |---|---|---|
 | Physical node OS | Ansible | [os/ansible/README.md](os/ansible/README.md) |
-| Kubernetes workloads | Terraform + Helm | [iac/k8s/terraform/README.md](iac/k8s/terraform/README.md) |
+| Kubernetes workloads | Terraform + Helm; merged changes applied by a Pi-hosted GitHub Actions runner | [iac/k8s/terraform/README.md](iac/k8s/terraform/README.md) |
 | Dependency updates | Renovate | [.github/renovate.json](.github/renovate.json) |
+| Workflow validation | actionlint with the Pi runner label declared in `.github/actionlint.yaml` | [.github/workflows/](.github/workflows/) |
 | Agent GitHub access | GitHub MCP server | [.mcp.json](.mcp.json) |
 | Vulnerability scanning | Trivy (GitHub Actions) | [.github/workflows/security-scan.yml](.github/workflows/security-scan.yml) |
 | Node improvement reviews | Copilot CLI + systemd (opt-in, on the Pi) | [ops/node-observer/README.md](ops/node-observer/README.md) |
 
 The shared GitHub MCP configuration contains no credentials. Authenticate the server in your editor with an account that can access this repository; a working `gh` CLI login does not imply that the MCP server has the same access.
+
+For on-demand code review, select [Ansible reviewer](.github/agents/ansible-reviewer.agent.md)
+or [Terraform reviewer](.github/agents/terraform-reviewer.agent.md) in the editor.
+Both have only read/search tools: they report actionable findings without
+editing files, running commands, or deploying changes. These profiles are not
+automatically invoked by the Terraform workflows.
 
 The opt-in node observer runs independently of your local machine, compares
 sanitized health observations with tracked configuration, follows up on prior
@@ -46,7 +53,10 @@ Renovate checks Helm charts and separately tracks the explicitly pinned
 Zigbee2MQTT and Nextcloud application images inside Terraform Helm values,
 including Nextcloud's image digest. Updating a chart does not override an
 explicit application image tag. Image updates are separate from Helm chart
-updates and require review; nothing is automatically deployed.
+updates. Renovate PRs require review and merge; Terraform changes merged to
+`main` are automatically applied to the cluster by the self-hosted runner on
+the Pi. PR validation runs on GitHub-hosted runners and does not receive
+cluster or state credentials.
 
 Updates follow the Monday-before-06:00 schedule in the Europe/Helsinki timezone.
 The repository's Dependency Dashboard lists updates awaiting the schedule and

@@ -52,9 +52,9 @@ resource "helm_release" "nextcloud" {
       enabled   = true
       className = "nginx"
       annotations = {
-        "cert-manager.io/cluster-issuer"             = var.cluster_issuer
+        "cert-manager.io/cluster-issuer"              = var.cluster_issuer
         "nginx.ingress.kubernetes.io/proxy-body-size" = "0"
-        "nginx.ingress.kubernetes.io/ssl-redirect"   = "true"
+        "nginx.ingress.kubernetes.io/ssl-redirect"    = "true"
       }
       hosts = [
         {
