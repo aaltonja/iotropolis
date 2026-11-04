@@ -13,6 +13,7 @@
           - vault_restic_aws_secret_access_key | length > 0
           - vault_restic_password is defined
           - vault_restic_password | length >= 32
+          - restic_backup_upload_limit_kib | string is match('^[1-9][0-9]*$')
         fail_msg: Restic requires a private Stockholm repository and vault-managed credentials/password.
       no_log: true
 
@@ -65,6 +66,14 @@
         owner: root
         group: root
         mode: "0700"
+
+    - name: Configure bounded upload bandwidth
+      ansible.builtin.copy:
+        content: "{{ restic_backup_upload_limit_kib | int }}\n"
+        dest: /etc/iotropolis-backup/upload-limit-kib
+        owner: root
+        group: root
+        mode: "0600"
 
     - name: Configure shared deployment and backup lock
       ansible.builtin.import_tasks: "{{ playbook_dir }}/tasks/maintenance_lock.yml"

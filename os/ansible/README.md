@@ -93,6 +93,7 @@ All non-secret variables are in [`group_vars/all/vars.yml`](group_vars/all/vars.
 | `restic_backup_enabled` | `true` | Foundation installed on the current Pi; does not initialize, schedule, delete or disable existing backups |
 | `restic_backup_schedule_enabled` | `false` | Enable daily backup timer and 7/4/3 retention only after isolated production recovery checks |
 | `restic_backup_calendar` | `*-*-* 00:30:00 Europe/Helsinki` | Daily local staging/backup start, before apt maintenance |
+| `restic_backup_upload_limit_kib` | `4096` | Restic upload cap in KiB/s (4 MiB/s); leaves bandwidth for application traffic and deployment API requests; must be positive |
 | `vault_restic_repository` | No default (encrypted vault) | S3 URL for the dedicated private Stockholm repository |
 | `vault_restic_aws_access_key_id` | No default (encrypted vault) | Dedicated backup identity access key ID |
 | `vault_restic_aws_secret_access_key` | No default (encrypted vault) | Dedicated backup identity secret access key |

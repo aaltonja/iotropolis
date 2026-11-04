@@ -10,4 +10,10 @@ export RESTIC_PASSWORD_FILE=/etc/iotropolis-backup/password
 export RESTIC_CACHE_DIR=/var/cache/iotropolis-backup
 export AWS_DEFAULT_REGION=eu-north-1
 
-exec /usr/bin/restic -o s3.storage-class=STANDARD "$@"
+upload_limit=$(cat /etc/iotropolis-backup/upload-limit-kib)
+if [[ ! "$upload_limit" =~ ^[1-9][0-9]*$ ]]; then
+    echo "Invalid Restic upload limit; refusing unbounded transfer." >&2
+    exit 1
+fi
+
+exec /usr/bin/restic --limit-upload "$upload_limit" -o s3.storage-class=STANDARD "$@"
