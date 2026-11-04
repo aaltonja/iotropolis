@@ -13,6 +13,24 @@ import notify
 
 
 class NotificationTests(unittest.TestCase):
+    def test_backup_status_is_fixed_and_requires_no_observer_state(self):
+        for result, status in (("success", "completed"), ("failure", "failed")):
+            with patch.dict(os.environ, {}, clear=True), patch("sys.argv", [
+                "notify.py", "--stage", "backup", "--result", result,
+                "--credentials", "/private/credentials",
+            ]), patch.object(notify, "send") as sender:
+                notify.main()
+            self.assertEqual(sender.call_args.args[1],
+                             f"Encrypted S3 backup: {status}.\nDetails remain on the Pi; this is not a restore test.")
+
+    def test_backup_rejects_missing_result(self):
+        with patch("sys.argv", [
+            "notify.py", "--stage", "backup", "--credentials", "/private/credentials",
+        ]), patch.object(notify, "send") as sender, patch("sys.stderr", new_callable=io.StringIO):
+            with self.assertRaises(SystemExit):
+                notify.main()
+            sender.assert_not_called()
+
     def test_deployment_results_and_safe_content(self):
         for result, label in (("success", "completed"), ("failure", "failed"), ("cancelled", "cancelled")):
             text = notify.deployment_message(result, "aaltonja/iotropolis", "123", "2")

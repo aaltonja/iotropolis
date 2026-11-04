@@ -52,7 +52,7 @@ ansible-playbook -i inventory.yml playbook.yml --tags microk8s --ask-vault-pass
 | `cloudflared` | Runs `cloudflared` as a named Docker container with `restart=always` |
 | `node_observer` | Opt-in weekly Pi-hosted maintenance review of sanitized metrics, structured events and workload status with finding/PR follow-up; no raw logs or live changes. See [setup and recovery](../../ops/node-observer/README.md) |
 | `github_runner` | Opt-in Ubuntu 24.04 ARM64 GitHub Actions runner for merged Terraform changes; dedicated user without sudo, Docker, or MicroK8s group membership. Registration and deploy credentials are provisioned separately. See [deployment setup](../../iac/k8s/terraform/README.md#automated-deployment) |
-| `restic_backup` | Opt-in Restic foundation: distribution package, root-only encrypted-backup credentials and wrapper. No timer or automatic repository initialization |
+| `restic_backup` | Restic tool/credentials, application-consistent staging service, crash recovery and gated daily timer; see [backup operation](../../ops/backups/README.md) |
 
 ## Configuration
 
@@ -91,6 +91,8 @@ All non-secret variables are in [`group_vars/all/vars.yml`](group_vars/all/vars.
 | `github_runner_terraform_version` | `1.17.1` | Terraform installed on the Pi for manual deployment checks; keep aligned with both Terraform workflows |
 | `github_runner_terraform_sha256` | See `vars.yml` | SHA-256 from the official Terraform Linux ARM64 release checksums; update with the Terraform version |
 | `restic_backup_enabled` | `true` | Foundation installed on the current Pi; does not initialize, schedule, delete or disable existing backups |
+| `restic_backup_schedule_enabled` | `false` | Enable daily backup timer and 7/4/3 retention only after isolated production recovery checks |
+| `restic_backup_calendar` | `*-*-* 00:30:00 Europe/Helsinki` | Daily local staging/backup start, before apt maintenance |
 | `vault_restic_repository` | No default (encrypted vault) | S3 URL for the dedicated private Stockholm repository |
 | `vault_restic_aws_access_key_id` | No default (encrypted vault) | Dedicated backup identity access key ID |
 | `vault_restic_aws_secret_access_key` | No default (encrypted vault) | Dedicated backup identity secret access key |
@@ -115,8 +117,11 @@ ansible-playbook playbook.yml --tags restic_backup -e restic_backup_enabled=true
 Root uses `sudo /usr/local/sbin/iotropolis-restic <command>` on the Pi.
 The wrapper loads root-only files without sourcing shell code and always uses
 S3 Standard. Credentials, password and local Restic cache are root-only.
-There is deliberately no systemd backup timer, automatic repository creation,
-retention execution or workload interruption at this stage. Setting
+The [application backup service](../../ops/backups/README.md) is installed, but
+its timer/retention remain disabled until recovery validation. Repository
+creation is never automatic. Backup status reuses the existing
+`vault_node_observer_telegram_token` and `vault_node_observer_telegram_chat_id`.
+Setting
 `restic_backup_enabled=false` skips provisioning but does not erase existing
 files or backups.
 
@@ -131,8 +136,8 @@ initialized. A synthetic 64 KiB fixture passed encrypted backup, full repository
 check and byte-for-byte restore. A second unchanged backup added zero data
 bytes. The 7/4/3 retention command was dry-run only. These checks do **not**
 establish production recovery readiness: no application data has been ingested,
-no schedule exists, and the password must still be copied to the user's
-password manager before production use.
+the daily schedule is gated pending production recovery checks. The user has
+confirmed that the password is saved in the off-node password manager.
 
 ## Automatic OS package maintenance
 
@@ -156,6 +161,8 @@ Timers do not catch up missed runs after boot. A long package transaction may
 finish after 05:00; do not interrupt dpkg to enforce a hard deadline.
 The separate reboot guard refuses a reboot outside 03:00-05:00 or when it
 detects apt maintenance, a package operation, or a GitHub runner worker.
+It also checks backup, isolated-restore and pause-recovery services, including
+their `activating` state (long-running systemd oneshots are not `active`).
 A deferred reboot is retried the next day. This process check is best-effort,
 not an interlock with newly starting jobs. Avoid merging deployment PRs in
 the maintenance window. Updates can restart services such as Docker even

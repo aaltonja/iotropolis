@@ -157,6 +157,13 @@ applied source commit. Failed commands explicitly fail the Actions job without
 publishing their potentially sensitive output. These logs are not uploaded
 as artifacts; periodically remove old deployment log directories on the Pi
 after investigation, since they are retained until manually removed.
+Before these steps, the workflow waits up to 20 minutes for the shared
+`/var/lib/iotropolis-maintenance/operation.lock`, provisioned by either the
+runner or backup Ansible role. Application-consistent backup staging holds
+the same lock; the subsequent S3 upload does not. Missing lock permissions or
+a timeout fail the deployment explicitly. Manual applies must use the same
+`flock` path to participate; Terraform's S3 state lock alone does not coordinate
+with backup pauses.
 An `always()` step sends a fixed-format Telegram success/failure/cancellation
 notification with the Actions run link using the root-owned notifier installed
 by the `github_runner` Ansible role. It reuses the existing encrypted vault
@@ -589,8 +596,11 @@ are shared between snapshots; those counts are not full independent copies.
 The repository password must be stored outside the Pi as well as in the
 encrypted Ansible vault. Losing it makes the backups unrecoverable.
 The [separate storage foundation](../../backups/terraform/README.md) is now
-provisioned and tested with synthetic data only. Production application backup
-orchestration and scheduled retention are **not enabled yet**.
+provisioned and tested with synthetic data. The user confirmed off-node password
+storage and approved [application-consistent production backup and isolated
+recovery testing](../../../ops/backups/README.md). The service is being accepted
+with a first manual full backup; the daily timer and retention remain gated
+until that recovery check passes.
 
 Bucket settings were verified read-only using the local `iotropolis` AWS
 profile: **eu-north-1**, all four public-access blocks enabled, default SSE-S3

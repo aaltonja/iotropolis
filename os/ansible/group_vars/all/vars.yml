@@ -48,5 +48,7 @@ github_runner_sha256: "670adb2f268fe21dcbb58b3db0e0aa9d5b3bddfe2c651481336e561ff
 github_runner_terraform_version: "1.17.1"
 github_runner_terraform_sha256: "988e950a1c23058093b0e66ab2d5fb53fc18345ecfbd5871acf51dbac9325edd"
 
-# Foundation only: no backup timer or automatic repository initialization.
+# Timer remains gated until production backup and isolated restore checks pass.
 restic_backup_enabled: true
+restic_backup_schedule_enabled: false
+restic_backup_calendar: "*-*-* 00:30:00 Europe/Helsinki"

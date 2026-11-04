@@ -18,7 +18,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6.1.0
       - name: Test backup scripts without cloud or cluster credentials
-        run: python3 -m unittest discover -s iac/k8s/terraform/jobs -p 'test_*.py'
+        run: |
+          python3 -m unittest discover -s iac/k8s/terraform/jobs -p 'test_*.py'
+          python3 -m unittest discover -s ops/backups -p 'test_*.py'
+          python3 -m unittest discover -s ops/node-observer -p 'test_notify.py'
 
   trivy-iac:
     name: IaC & Secrets Scan

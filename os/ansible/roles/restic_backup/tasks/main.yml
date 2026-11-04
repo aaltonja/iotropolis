@@ -21,6 +21,8 @@
         name:
           - restic
           - ca-certificates
+          - rsync
+          - python3
         state: present
         update_cache: true
         lock_timeout: 900
@@ -63,3 +65,150 @@
         owner: root
         group: root
         mode: "0700"
+
+    - name: Configure shared deployment and backup lock
+      ansible.builtin.import_tasks: "{{ playbook_dir }}/tasks/maintenance_lock.yml"
+
+    - name: Create backup program directory
+      ansible.builtin.file:
+        path: /opt/iotropolis-backup
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Install backup and isolated restore tools
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../ops/backups/{{ item }}"
+        dest: "/opt/iotropolis-backup/{{ item }}"
+        owner: root
+        group: root
+        mode: "0700"
+      loop:
+        - backup.py
+        - restore_check.py
+
+    - name: Install shared status notifier
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../ops/node-observer/notify.py"
+        dest: /opt/iotropolis-backup/notify.py
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Create private notification directory
+      ansible.builtin.file:
+        path: /etc/iotropolis-backup/telegram
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Install existing Telegram credentials for fixed backup status
+      ansible.builtin.copy:
+        content: "{{ item.value }}"
+        dest: "/etc/iotropolis-backup/telegram/{{ item.name }}"
+        owner: root
+        group: root
+        mode: "0600"
+      loop:
+        - name: telegram-token
+          value: "{{ vault_node_observer_telegram_token }}"
+        - name: telegram-chat-id
+          value: "{{ vault_node_observer_telegram_chat_id }}"
+      no_log: true
+      diff: false
+
+    - name: Install backup service and timer
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - iotropolis-backup.service
+        - iotropolis-backup.timer
+      notify: Reload backup units
+
+    - name: Install crash recovery service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/iotropolis-backup-recover.service
+        content: |
+          [Unit]
+          Description=Resume applications paused by an interrupted backup
+          After=network-online.target snap.microk8s.daemon-kubelite.service
+          Wants=network-online.target
+          OnFailure=iotropolis-backup-failed.service
+
+          [Service]
+          Type=oneshot
+          UMask=0077
+          ExecStart=/usr/bin/python3 /opt/iotropolis-backup/backup.py recover
+          TimeoutStartSec=15min
+
+          [Install]
+          WantedBy=multi-user.target
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload backup units
+
+    - name: Install backup failure notification service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/iotropolis-backup-failed.service
+        content: |
+          [Unit]
+          Description=Report encrypted backup or pause recovery failure
+          Wants=network-online.target
+          After=network-online.target
+
+          [Service]
+          Type=oneshot
+          UMask=0077
+          ExecStart=/usr/bin/python3 /opt/iotropolis-backup/notify.py --stage backup --result failure --credentials /etc/iotropolis-backup/telegram
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload backup units
+
+    - name: Install isolated full recovery test service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/iotropolis-backup-restore-check.service
+        content: |
+          [Unit]
+          Description=Full isolated S3 file and PostgreSQL recovery check
+          After=network-online.target
+          Wants=network-online.target
+
+          [Service]
+          Type=oneshot
+          UMask=0077
+          ExecStart=/usr/bin/python3 /opt/iotropolis-backup/restore_check.py
+          TimeoutStartSec=24h
+          TimeoutStopSec=15min
+          CPUQuota=100%
+          MemoryHigh=1G
+          MemoryMax=2G
+          Nice=10
+          IOWeight=25
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload backup units
+
+    - name: Load backup units before configuring activation
+      ansible.builtin.meta: flush_handlers
+
+    - name: Enable boot-time pause recovery
+      ansible.builtin.systemd_service:
+        name: iotropolis-backup-recover.service
+        enabled: true
+      when: not ansible_check_mode
+
+    - name: Configure daily backup activation
+      ansible.builtin.systemd_service:
+        name: iotropolis-backup.timer
+        enabled: "{{ restic_backup_schedule_enabled | bool }}"
+        state: "{{ 'started' if restic_backup_schedule_enabled | bool else 'stopped' }}"
+      when: not ansible_check_mode
