@@ -1,0 +1,182 @@
+---
+- name: Check whether runner service is installed
+  ansible.builtin.stat:
+    path: /etc/systemd/system/iotropolis-runner.service
+  register: github_runner_unit
+
+- name: Stop runner when disabled
+  ansible.builtin.systemd_service:
+    name: iotropolis-runner.service
+    state: stopped
+    enabled: false
+  when:
+    - not github_runner_enabled | bool
+    - github_runner_unit.stat.exists
+
+- name: Configure enabled runner
+  when: github_runner_enabled | bool
+  block:
+    - name: Validate supported platform and download checksum
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.system == 'Linux'
+          - ansible_facts.architecture == 'aarch64'
+          - ansible_facts.distribution == 'Ubuntu'
+          - ansible_facts.distribution_version == '24.04'
+          - github_runner_version is match('^[0-9]+\.[0-9]+\.[0-9]+$')
+          - github_runner_sha256 is match('^[a-f0-9]{64}$')
+          - github_runner_terraform_version is match('^[0-9]+\.[0-9]+\.[0-9]+$')
+          - github_runner_terraform_sha256 is match('^[a-f0-9]{64}$')
+        fail_msg: This runner role requires Ubuntu 24.04 ARM64 and a verified runner release checksum.
+
+    - name: Install runner dependencies
+      ansible.builtin.apt:
+        name:
+          - git
+          - curl
+          - ca-certificates
+          - unzip
+          - libicu74
+          - libssl3t64
+          - libkrb5-3
+          - zlib1g
+          - liblttng-ust1t64
+        state: present
+        update_cache: true
+        lock_timeout: 900
+
+    - name: Create versioned Terraform installation directory
+      ansible.builtin.file:
+        path: "/opt/terraform/{{ github_runner_terraform_version }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Download verified Terraform for Linux ARM64
+      ansible.builtin.get_url:
+        url: "https://releases.hashicorp.com/terraform/{{ github_runner_terraform_version }}/terraform_{{ github_runner_terraform_version }}_linux_arm64.zip"
+        dest: "/var/cache/terraform_{{ github_runner_terraform_version }}_linux_arm64.zip"
+        checksum: "sha256:{{ github_runner_terraform_sha256 }}"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Extract Terraform
+      ansible.builtin.unarchive:
+        src: "/var/cache/terraform_{{ github_runner_terraform_version }}_linux_arm64.zip"
+        dest: "/opt/terraform/{{ github_runner_terraform_version }}"
+        remote_src: true
+        owner: root
+        group: root
+        creates: "/opt/terraform/{{ github_runner_terraform_version }}/terraform"
+
+    - name: Make Terraform available on PATH
+      ansible.builtin.file:
+        src: "/opt/terraform/{{ github_runner_terraform_version }}/terraform"
+        dest: /usr/local/bin/terraform
+        state: link
+      when: not ansible_check_mode
+
+    - name: Create runner group
+      ansible.builtin.group:
+        name: github-runner
+        system: true
+
+    - name: Create isolated runner account
+      ansible.builtin.user:
+        name: github-runner
+        group: github-runner
+        groups: ""
+        append: false
+        system: true
+        create_home: true
+        home: /var/lib/github-runner
+        shell: /usr/sbin/nologin
+
+    - name: Create private runner directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: github-runner
+        group: github-runner
+        mode: "0700"
+      loop:
+        - /var/lib/github-runner
+        - /var/lib/github-runner/runner
+        - /var/lib/github-runner/.config
+        - /var/lib/github-runner/.config/iotropolis
+        - /var/lib/github-runner/.aws
+
+    - name: Check whether runner is already installed
+      ansible.builtin.stat:
+        path: /var/lib/github-runner/runner/config.sh
+      register: github_runner_binary
+
+    - name: Install initial runner release
+      when: not github_runner_binary.stat.exists
+      block:
+        - name: Download verified Linux ARM64 runner
+          ansible.builtin.get_url:
+            url: "https://github.com/actions/runner/releases/download/v{{ github_runner_version }}/actions-runner-linux-arm64-{{ github_runner_version }}.tar.gz"
+            dest: "/var/cache/actions-runner-linux-arm64-{{ github_runner_version }}.tar.gz"
+            checksum: "sha256:{{ github_runner_sha256 }}"
+            owner: root
+            group: root
+            mode: "0644"
+
+        - name: Extract initial runner release
+          ansible.builtin.unarchive:
+            src: "/var/cache/actions-runner-linux-arm64-{{ github_runner_version }}.tar.gz"
+            dest: /var/lib/github-runner/runner
+            remote_src: true
+            owner: github-runner
+            group: github-runner
+            creates: /var/lib/github-runner/runner/config.sh
+
+    - name: Install service entry point
+      ansible.builtin.copy:
+        src: /var/lib/github-runner/runner/bin/runsvc.sh
+        dest: /var/lib/github-runner/runner/runsvc.sh
+        remote_src: true
+        owner: github-runner
+        group: github-runner
+        mode: "0755"
+      when: not ansible_check_mode
+
+    - name: Record service name for runner self-updates
+      ansible.builtin.copy:
+        content: "iotropolis-runner.service\n"
+        dest: /var/lib/github-runner/runner/.service
+        owner: github-runner
+        group: github-runner
+        mode: "0600"
+
+    - name: Install runner service
+      ansible.builtin.template:
+        src: iotropolis-runner.service.j2
+        dest: /etc/systemd/system/iotropolis-runner.service
+        owner: root
+        group: root
+        mode: "0644"
+      register: github_runner_service
+
+    - name: Check runner registration
+      ansible.builtin.stat:
+        path: /var/lib/github-runner/runner/.runner
+      register: github_runner_registration
+
+    - name: Require registration before enabling service
+      ansible.builtin.assert:
+        that:
+          - github_runner_registration.stat.exists
+        fail_msg: Register the runner using config.sh before setting github_runner_service_enabled to true.
+      when: github_runner_service_enabled | bool
+
+    - name: Set runner service state
+      ansible.builtin.systemd_service:
+        name: iotropolis-runner.service
+        daemon_reload: "{{ github_runner_service.changed }}"
+        enabled: "{{ github_runner_service_enabled | bool }}"
+        state: "{{ 'started' if github_runner_service_enabled | bool else 'stopped' }}"
+      when: not ansible_check_mode or github_runner_unit.stat.exists

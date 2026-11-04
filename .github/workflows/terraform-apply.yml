@@ -1,0 +1,55 @@
+name: Apply Terraform to Home Cluster
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+    paths:
+      - 'iac/k8s/terraform/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-apply-main
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    if: github.event.pull_request.merged == true
+    name: Apply merged Terraform changes
+    runs-on: [self-hosted, linux, ARM64, iotropolis-deploy]
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: iac/k8s/terraform
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.1.0
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.1
+          terraform_wrapper: false
+
+      - name: Validate and apply with private local logs
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          log_dir="$HOME/.local/state/iotropolis/deployments/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -p "$log_dir"
+          trap 'echo "::error::Terraform deployment failed. Inspect private logs on the Pi: $log_dir"' ERR
+          git rev-parse HEAD > "$log_dir/commit"
+          terraform init -input=false -lockfile=readonly -no-color > "$log_dir/init.log" 2>&1
+          terraform fmt -check -recursive > "$log_dir/fmt.log" 2>&1
+          terraform validate -no-color > "$log_dir/validate.log" 2>&1
+          terraform apply -input=false -auto-approve -no-color -lock-timeout=5m \
+            -parallelism=2 -var-file="$HOME/.config/iotropolis/env.tfvars" \
+            > "$log_dir/apply.log" 2>&1
+          echo "Terraform apply completed. Logs remain private on the Pi."
