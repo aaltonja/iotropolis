@@ -1,21 +1,21 @@
 #!/bin/bash
 
-set -e
+set -euo pipefail
+umask 077
 
 # Variables
-NAMESPACE=${NAMESPACE}
-RELEASE_NAME=${RELEASE_NAME}
+NAMESPACE=${NAMESPACE:-""}
+RELEASE_NAME=${RELEASE_NAME:-""}
 TARGET_POD=${TARGET_POD:-""}
 POD_LABEL_SELECTOR=${POD_LABEL_SELECTOR:-""}
 CONTAINER_NAME=${CONTAINER_NAME:-""}
 AWS_STORAGE_CLASS=${AWS_STORAGE_CLASS:-"STANDARD"}
-S3_BUCKET_BASE_PATH=${S3_BUCKET_BASE_PATH}
-AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
-AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+S3_BUCKET_BASE_PATH=${S3_BUCKET_BASE_PATH:-""}
+AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-""}
+AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-""}
 AWS_REGION=${AWS_REGION:-"eu-north-1"}
 
-BACKUP_SOURCE_DIR=${BACKUP_SOURCE_DIR}
-BACKUP_TMP_DIR="/tmp"
+BACKUP_SOURCE_DIR=${BACKUP_SOURCE_DIR:-""}
 
 # Check required variables
 if [ -z "$NAMESPACE" ]; then
@@ -74,11 +74,13 @@ else
 fi
 
 BACKUP_FILE="${RELEASE_NAME}-backup-${timestamp}.tar.gz"
+BACKUP_TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/iotropolis-files.XXXXXXXX")
 BACKUP_FILE_PATH="${BACKUP_TMP_DIR}/${BACKUP_FILE}"
 
 cleanup() {
   echo "Cleaning up temporary backup files..."
   rm -f "$BACKUP_FILE_PATH"
+  rmdir "$BACKUP_TMP_DIR"
 }
 
 # Set up a trap to clean up the temporary backup file on exit
@@ -87,18 +89,13 @@ trap cleanup EXIT
 # Compress and copy the backup source directory from the target pod to the current pod
 echo "Compressing and copying the ${BACKUP_SOURCE_DIR} directory from the target pod to the current pod..."
 if [ -z "$CONTAINER_NAME" ]; then
-  kubectl exec -n ${NAMESPACE} ${TARGET_POD} -- tar -cz -C "${BACKUP_SOURCE_DIR}" . > "${BACKUP_FILE_PATH}"
+  kubectl exec -n "${NAMESPACE}" "${TARGET_POD}" -- tar -cz -C "${BACKUP_SOURCE_DIR}" . > "${BACKUP_FILE_PATH}"
 else
-  kubectl exec -n ${NAMESPACE} ${TARGET_POD} -c ${CONTAINER_NAME} -- tar -cz -C "${BACKUP_SOURCE_DIR}" . > "${BACKUP_FILE_PATH}"
+  kubectl exec -n "${NAMESPACE}" "${TARGET_POD}" -c "${CONTAINER_NAME}" -- tar -cz -C "${BACKUP_SOURCE_DIR}" . > "${BACKUP_FILE_PATH}"
 fi
 
 # Upload the backup to S3
 echo "Uploading the backup to S3..."
 aws s3 cp "$BACKUP_FILE_PATH" "s3://${S3_BUCKET_BASE_PATH}/${BACKUP_FILE}" --region "${AWS_REGION}" --storage-class "${AWS_STORAGE_CLASS}"
-
-echo "Removing previous backups from s3://${S3_BUCKET_BASE_PATH}/..."
-aws s3 ls "s3://${S3_BUCKET_BASE_PATH}/" --region "${AWS_REGION}" | awk '{print $4}' | grep -v "^${BACKUP_FILE}$" | while read old; do
-  aws s3 rm "s3://${S3_BUCKET_BASE_PATH}/${old}" --region "${AWS_REGION}"
-done
 
 echo "Backup ${BACKUP_FILE} has been successfully uploaded to S3"

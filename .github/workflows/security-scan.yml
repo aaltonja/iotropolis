@@ -9,6 +9,17 @@ on:
     - cron: '0 4 * * 1'  # Mondays at 04:00 UTC
 
 jobs:
+  backup-tests:
+    name: Backup failure handling tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.1.0
+      - name: Test backup scripts without cloud or cluster credentials
+        run: python3 -m unittest discover -s iac/k8s/terraform/jobs -p 'test_*.py'
+
   trivy-iac:
     name: IaC & Secrets Scan
     runs-on: ubuntu-latest

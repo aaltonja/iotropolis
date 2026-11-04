@@ -1,18 +1,17 @@
 #!/bin/bash
 
-set -e
+set -euo pipefail
+umask 077
 
 # Variables
-NAMESPACE=${NAMESPACE}
-S3_BUCKET_BASE_PATH=${S3_BUCKET_BASE_PATH}
-AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
-AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+NAMESPACE=${NAMESPACE:-""}
+S3_BUCKET_BASE_PATH=${S3_BUCKET_BASE_PATH:-""}
+AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-""}
+AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-""}
 AWS_REGION=${AWS_REGION:-"eu-north-1"}
 DB_POD=${DB_POD:-"nextcloud-db-0"}
 DB_USER=${DB_USER:-"nextcloud"}
 DB_NAME=${DB_NAME:-"nextcloud"}
-
-BACKUP_TMP_DIR="/tmp"
 
 # Check required variables
 if [ -z "$NAMESPACE" ]; then
@@ -46,11 +45,13 @@ else
 fi
 
 BACKUP_FILE="nextcloud-db-backup-${timestamp}.sql.gz"
+BACKUP_TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/iotropolis-db.XXXXXXXX")
 BACKUP_FILE_PATH="${BACKUP_TMP_DIR}/${BACKUP_FILE}"
 
 cleanup() {
   echo "Cleaning up temporary backup files..."
   rm -f "$BACKUP_FILE_PATH"
+  rmdir "$BACKUP_TMP_DIR"
 }
 
 trap cleanup EXIT
@@ -60,10 +61,5 @@ kubectl exec -n "${NAMESPACE}" "${DB_POD}" -- pg_dump -U "${DB_USER}" "${DB_NAME
 
 echo "Uploading to S3 with Standard storage class..."
 aws s3 cp "${BACKUP_FILE_PATH}" "s3://${S3_BUCKET_BASE_PATH}/${BACKUP_FILE}" --region "${AWS_REGION}" --storage-class STANDARD
-
-echo "Removing previous DB backups from s3://${S3_BUCKET_BASE_PATH}/..."
-aws s3 ls "s3://${S3_BUCKET_BASE_PATH}/" --region "${AWS_REGION}" | awk '{print $4}' | grep -v "^${BACKUP_FILE}$" | while read old; do
-  aws s3 rm "s3://${S3_BUCKET_BASE_PATH}/${old}" --region "${AWS_REGION}"
-done
 
 echo "PostgreSQL backup complete: ${BACKUP_FILE}"

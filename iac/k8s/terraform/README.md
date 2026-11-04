@@ -554,6 +554,83 @@ server. A one-off test verified API access, database export/archive parsing and
 S3 listing, not a full database restore or an S3 upload. Existing suspended
 backup schedules remain suspended.
 
+## Backup recovery readiness and migration (2026-11-04)
+
+The current tar/SQL jobs are a temporary legacy mechanism, not the planned
+encrypted incremental backup system. Export/compression failures now fail the
+job before upload (`bash` with `pipefail`); temporary exports use private
+directories and are removed on exit. Jobs **no longer delete any S3 objects**:
+Nextcloud's data and database jobs share a prefix, so the former "delete all
+other objects" cleanup could remove the other job's recovery copy.
+Existing objects are not migrated or removed by this change.
+
+The database schedule remains enabled. Nextcloud file, Home Assistant and
+Zigbee2MQTT schedules remain suspended. Do not enable them yet:
+
+- Nextcloud's last file backup success was 2026-03-18; the database job last
+  succeeded on 2026-11-04. Listing S3 found only one approximately 4 MB database
+  object under the Nextcloud prefix; a successful job is not a tested restore.
+- The legacy Nextcloud file export covers `data`, not the complete application
+  configuration. Files and database must be backed up as a consistent set.
+- HA/Zigbee jobs use the default service account without `pods/exec` permission.
+  HA also targets `hass-0` via its current release name; verify live pod names
+  before running jobs.
+- Local HA/Grafana rollback archives pass gzip integrity checks, but reside on
+  the workload disk and have not undergone a full restore test.
+- Retention is temporarily disabled in the legacy scripts, not unlimited
+  retention as a final policy. The roughly 4 MB daily database export adds
+  roughly 0.12 GB per month (about USD 0.003/month extra Standard storage at the
+  price below). Do not use daily full 50–100 GB tar uploads as the final design.
+
+The agreed target is **client-side encrypted Restic backups to AWS S3 Standard**
+with **7 daily, 4 weekly and 3 monthly** recovery points. Unchanged file chunks
+are shared between snapshots; those counts are not full independent copies.
+The repository password must be stored outside the Pi as well as in the
+encrypted Ansible vault. Losing it makes the backups unrecoverable.
+This target is **not provisioned or enabled by the legacy safety fix**.
+
+Before provisioning, verify bucket region, public-access blocking, versioning
+and lifecycle rules using an authorized AWS identity. The current backup
+identity can list objects but cannot inspect those settings. Exclude the
+active Restic prefix from automatic object expiration and transitions to
+offline archive classes. Restic needs old chunks available for normal
+maintenance as well as recovery. S3 Standard is selected to avoid retrieval
+charges and minimum-storage-duration penalties during pruning; do not
+silently replace it with Glacier or Intelligent-Tiering's optional archive
+tiers. Bucket versioning can retain deleted chunks and add costs; assess its
+noncurrent-version retention separately without weakening unrelated data.
+
+### Cost envelope
+
+The [AWS S3 Stockholm price list](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/eu-north-1/index.json),
+checked 2026-11-04, lists Standard at USD **0.023/GB-month**, PUT/LIST at
+**0.005/1,000 requests**, and GET at **0.0004/1,000 requests**.
+
+| Stored unique data, including retained changes | Standard storage/month |
+|---|---:|
+| 50 GB | USD 1.15 |
+| 100 GB | USD 2.30 |
+
+These are storage-only estimates, not a budget cap or EUR prices: extra
+applications, retained changed/deleted chunks, repository overhead, requests,
+taxes and applicable internet egress add to the total. Upload bandwidth into
+S3 is not charged by S3. Already-compressed photos generally do not shrink
+much. Confirm the actual bucket region and measure the first encrypted backup
+and subsequent changes before forecasting the steady-state bill. A full
+recovery may incur internet transfer charges; AWS free transfer allowances
+are shared with the account's other usage, not reserved for these backups.
+
+Required order: legacy failure-handling fix; bucket/key preparation; encrypted
+incremental backups with bounded retention; isolated file and database restore
+tests; cluster datastore backup; only then a separately approved MicroK8s
+upgrade. A datastore backup does not include hostpath PVC contents.
+
+Run the credential-free failure-path tests with:
+
+```bash
+python3 -m unittest discover -s iac/k8s/terraform/jobs -p 'test_*.py'
+```
+
 ## Grafana and Home Assistant updates (2026-10-22)
 
 Grafana chart **12.11.2** deploys Grafana **13.2.0**; Home Assistant chart
