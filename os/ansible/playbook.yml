@@ -11,3 +11,5 @@
     - cloudflared
     - role: node_observer
       tags: node_observer
+    - role: github_runner
+      tags: github_runner

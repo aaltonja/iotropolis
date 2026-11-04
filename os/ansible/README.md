@@ -44,13 +44,14 @@ ansible-playbook -i inventory.yml playbook.yml --tags microk8s --ask-vault-pass
 
 | Role | What it does |
 |---|---|
-| `base` | `apt` upgrade, base packages (`git`, `htop`, `curl`, `vim`, `tmux`, `zsh`), timezone, DNS config (systemd-resolved), conditional reboot |
+| `base` | `apt` upgrade, base packages, automatic stable Ubuntu/Docker apt updates, maintenance-window reboot, timezone, DNS config, conditional reboot during manual full runs |
 | `argon_case` | Installs Argon One V3 control script, deploys fan curve config, ensures `argononed` service is running |
 | `docker` | Installs Docker CE from the official repo (arm64), adds user to `docker` group |
 | `microk8s` | Installs MicroK8s via snap, enables addons, configures UFW firewall rules |
 | `zsh` | Sets ZSH as default shell, installs oh-my-zsh, configures theme and plugins, adds `kubectl` alias |
 | `cloudflared` | Runs `cloudflared` as a named Docker container with `restart=always` |
 | `node_observer` | Opt-in weekly Pi-hosted maintenance review of sanitized metrics, structured events and workload status with finding/PR follow-up; no raw logs or live changes. See [setup and recovery](../../ops/node-observer/README.md) |
+| `github_runner` | Opt-in Ubuntu 24.04 ARM64 GitHub Actions runner for merged Terraform changes; dedicated user without sudo, Docker, or MicroK8s group membership. Registration and deploy credentials are provisioned separately. See [deployment setup](../../iac/k8s/terraform/README.md#automated-deployment) |
 
 ## Configuration
 
@@ -81,6 +82,60 @@ All non-secret variables are in [`group_vars/all/vars.yml`](group_vars/all/vars.
 | `node_observer_copilot_model` | `auto` | Copilot model for reviews; `auto` lets Copilot choose. A specific model must be selectable for the Copilot token, otherwise the CLI reports it as not available |
 | `vault_node_observer_copilot_token` | No default (encrypted vault) | Fine-grained PAT with Copilot Requests permission; required when enabled |
 | `vault_node_observer_github_token` | No default (encrypted vault) | Repo-scoped Contents and Pull requests write PAT; required when enabled |
+| `github_runner_enabled` | `true` | Runner is installed on the current Pi; false stops/disables its service without deleting credentials |
+| `github_runner_service_enabled` | `true` | Keep the registered runner running; set false when bootstrapping a new host until registration and deploy credentials are ready |
+| `github_runner_telegram_enabled` | `true` | Copy the existing `vault_node_observer_telegram_token` and `vault_node_observer_telegram_chat_id` into private runner-owned files for deploy status; false removes those copies |
+| `github_runner_version` | `2.338.2` | Initial Linux ARM64 runner release; existing installations self-update and are not overwritten or downgraded by this role |
+| `github_runner_sha256` | See `vars.yml` | Verified SHA-256 of the initial runner archive; update together with the version |
+| `github_runner_terraform_version` | `1.17.1` | Terraform installed on the Pi for manual deployment checks; keep aligned with both Terraform workflows |
+| `github_runner_terraform_sha256` | See `vars.yml` | SHA-256 from the official Terraform Linux ARM64 release checksums; update with the Terraform version |
+
+The runner is enabled on the existing Pi after a successful production apply
+with no resource changes. When provisioning a fresh host, override
+`github_runner_service_enabled=false` until registration, credentials, and
+the initial plan have been verified; then enable the service.
+
+## Automatic OS package maintenance
+
+The `base` role configures unattended-upgrades for Ubuntu release, security,
+and stable `-updates` packages, existing ESM security sources when available,
+and the configured Docker stable apt repository. It does not enable backports,
+proposed packages, distribution release upgrades, or new repositories.
+Package holds, unattended-upgrades blacklists, phased updates, and dependency
+constraints can still defer individual packages; this is not a daily
+`dist-upgrade` guarantee.
+
+Daily schedule in `node_timezone` (currently `Europe/Helsinki`):
+
+| Time | Activity |
+|---|---|
+| 03:00 | Refresh apt package lists |
+| 03:15 | Install eligible unattended upgrades |
+| 04:45 | Reboot only if `/var/run/reboot-required` exists |
+
+Timers do not catch up missed runs after boot. A long package transaction may
+finish after 05:00; do not interrupt dpkg to enforce a hard deadline.
+The separate reboot guard refuses a reboot outside 03:00-05:00 or when it
+detects apt maintenance, a package operation, or a GitHub runner worker.
+A deferred reboot is retried the next day. This process check is best-effort,
+not an interlock with newly starting jobs. Avoid merging deployment PRs in
+the maintenance window. Updates can restart services such as Docker even
+without a reboot, interrupting the tunnel; a reboot interrupts the entire
+single-node cluster.
+
+Apply just this policy without running the full playbook's immediate
+dist-upgrade/reboot tasks:
+
+```bash
+ansible-playbook -i inventory.yml playbook.yml --tags automatic_updates
+```
+
+Inspect `systemctl list-timers --all`, `journalctl -u apt-daily-upgrade.service`,
+`journalctl -u iotropolis-maintenance-reboot.service`, and
+`/var/log/unattended-upgrades/` on the Pi for results and failures.
+This does not configure Telegram notifications for OS maintenance.
+MicroK8s snap refreshes, container images, and Terraform deployments are
+separate mechanisms and are not scheduled by this apt policy.
 
 ## API authorization
 

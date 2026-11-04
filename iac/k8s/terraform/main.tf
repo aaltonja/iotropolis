@@ -13,6 +13,11 @@ provider "kubectl" {
 }
 
 locals {
+  mtls_endpoints = [
+    "https://monitoring.${var.root_domain}",
+    "https://z2m.${var.root_domain}",
+  ]
+
   # Endpoints probed by blackbox-exporter and alerted on by Prometheus.
   # Add or remove URLs here as services are deployed or retired.
   monitored_endpoints = [
@@ -159,7 +164,8 @@ module "nextcloud" {
 module "blackbox-exporter" {
   source = "./modules/blackbox-exporter"
 
-  targets = local.monitored_endpoints
+  targets                 = local.monitored_endpoints
+  mtls_client_secret_name = "blackbox-monitoring-mtls"
 
   depends_on = [module.prometheus]
 }
@@ -169,6 +175,10 @@ module "prometheus" {
 
   blackbox_targets     = local.monitored_endpoints
   blackbox_service_url = "http://blackbox-exporter-prometheus-blackbox-exporter.monitoring.svc.cluster.local:9115"
+  blackbox_target_modules = {
+    for target in local.mtls_endpoints : target => "http_2xx_mtls"
+  }
+  blackbox_denial_targets = local.mtls_endpoints
 
   depends_on = [module.cert-manager]
 }

@@ -1,0 +1,26 @@
+[Unit]
+Description=iotropolis GitHub Actions deploy runner
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=github-runner
+Group=github-runner
+WorkingDirectory=/var/lib/github-runner/runner
+Environment=HOME=/var/lib/github-runner
+ExecStart=/var/lib/github-runner/runner/runsvc.sh
+KillMode=process
+KillSignal=SIGTERM
+TimeoutStopSec=30min
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+CPUQuota=100%
+MemoryHigh=1G
+MemoryMax=2G
+TasksMax=512
+
+[Install]
+WantedBy=multi-user.target

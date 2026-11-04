@@ -105,12 +105,41 @@ resource "helm_release" "prometheus" {
     # -------------------------------------------------------------------------
     # Blackbox-exporter scrape config
     # -------------------------------------------------------------------------
-    extraScrapeConfigs = length(var.blackbox_targets) > 0 ? yamlencode([
-      {
-        job_name        = "blackbox-http"
-        metrics_path    = "/probe"
-        params          = { module = ["http_2xx"] }
-        static_configs  = [{ targets = var.blackbox_targets }]
+    extraScrapeConfigs = length(var.blackbox_targets) + length(var.blackbox_denial_targets) > 0 ? yamlencode(concat(
+      length(var.blackbox_targets) > 0 ? [
+        {
+          job_name     = "blackbox-http"
+          metrics_path = "/probe"
+          params       = { module = ["http_2xx"] }
+          static_configs = [
+            for target in var.blackbox_targets : {
+              targets = [target]
+              labels = {
+                __param_module = lookup(var.blackbox_target_modules, target, "http_2xx")
+              }
+            }
+          ]
+          relabel_configs = [
+            {
+              source_labels = ["__address__"]
+              target_label  = "__param_target"
+            },
+            {
+              source_labels = ["__param_target"]
+              target_label  = "instance"
+            },
+            {
+              target_label = "__address__"
+              replacement  = replace(var.blackbox_service_url, "http://", "")
+            }
+          ]
+        }
+      ] : [],
+      length(var.blackbox_denial_targets) > 0 ? [{
+        job_name       = "blackbox-mtls-denial"
+        metrics_path   = "/probe"
+        params         = { module = ["http_403"] }
+        static_configs = [{ targets = var.blackbox_denial_targets }]
         relabel_configs = [
           {
             source_labels = ["__address__"]
@@ -125,8 +154,8 @@ resource "helm_release" "prometheus" {
             replacement  = replace(var.blackbox_service_url, "http://", "")
           }
         ]
-      }
-    ]) : ""
+      }] : []
+    )) : ""
 
     # -------------------------------------------------------------------------
     # Alert rules — managed by Grafana (grafana module, rules.yaml) so that

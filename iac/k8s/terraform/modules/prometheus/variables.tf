@@ -33,3 +33,15 @@ variable "blackbox_service_url" {
   type        = string
   default     = ""
 }
+
+variable "blackbox_target_modules" {
+  description = "Per-URL probe module overrides; endpoints not listed use http_2xx"
+  type        = map(string)
+  default     = {}
+}
+
+variable "blackbox_denial_targets" {
+  description = "Public URLs that must return HTTP 403 without a client certificate"
+  type        = list(string)
+  default     = []
+}

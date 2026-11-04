@@ -8,7 +8,7 @@ resource "helm_release" "nextcloud" {
   values = [yamlencode({
     image = {
       repository = "nextcloud"
-      tag        = "33.0.10-apache@sha256:a4f8627d317e6de663b700f6a0d022530f038980930a4b81e967e7c19501b839"
+      tag        = "33.0.10-apache@sha256:53797c68b5b59c983d92be4ef9cc2ece57fbce24d94f1f6981ba6a5e63a59f28"
       pullPolicy = "IfNotPresent"
     }
 
@@ -52,9 +52,9 @@ resource "helm_release" "nextcloud" {
       enabled   = true
       className = "nginx"
       annotations = {
-        "cert-manager.io/cluster-issuer"             = var.cluster_issuer
+        "cert-manager.io/cluster-issuer"              = var.cluster_issuer
         "nginx.ingress.kubernetes.io/proxy-body-size" = "0"
-        "nginx.ingress.kubernetes.io/ssl-redirect"   = "true"
+        "nginx.ingress.kubernetes.io/ssl-redirect"    = "true"
       }
       hosts = [
         {

@@ -20,6 +20,161 @@ terraform apply -var-file=env.tfvars
 
 The S3 backend uses Terraform's native lockfile (`use_lockfile = true`) to serialize state operations. For the configured state key, the AWS principal needs `s3:GetObject`, `s3:PutObject`, and `s3:DeleteObject` on `k8s/terraform.tfstate.tflock`, in addition to the permissions needed to access the state object. Keep locking enabled; do not use `-lock=false` or force-unlock to work around contention. After changing backend configuration, run `terraform init -reconfigure` from this directory and resolve any AWS permission errors before planning or applying.
 
+## Automated deployment
+
+Terraform changes merged to `main` are automatically applied by
+`.github/workflows/terraform-apply.yml` on the Raspberry Pi's self-hosted
+GitHub Actions runner. The workflow runs only when a pull request changing
+files under this Terraform directory is merged into `main`; it does not run
+for open or unmerged PRs, or for direct pushes. Terraform formatting,
+initialization without the backend, and validation run for pull requests on
+GitHub-hosted runners without cluster or state access for every PR targeting
+`main`, including documentation-only PRs, so this check can later be required
+without path-filtered runs blocking merges. The PR checks do not produce a
+production plan. These checks are not AI reviews and do not automatically
+approve or merge Renovate PRs.
+
+Deploy jobs are serialized without cancelling an active apply. Each job checks
+out the latest `main` when it starts, not the triggering PR's older commit, so
+queued events and reruns do not roll the cluster back to an older revision.
+Pending jobs may be coalesced by GitHub concurrency handling; this is desired
+state convergence, not a guarantee of deploying every individual merge.
+Direct pushes do not trigger deployment, but their contents are included in
+the next merged-PR deployment of `main`.
+
+Before enabling the runner:
+
+1. Protect `main` in GitHub where the subscription permits it. This private
+   repository's current plan does not enforce branch protection or rulesets.
+   Until that changes, restrict repository/App/token write access and manually
+   review every merge, especially workflow changes. This is a convention, not
+   enforced access control: any writer can change workflows to target the
+   runner and access its deployment credentials. Runner labels are routing,
+   not authorization.
+2. Register a repository-scoped runner on the Pi with the labels
+   `self-hosted`, `linux`, `ARM64`, and `iotropolis-deploy`. Run it as a
+   dedicated, unprivileged OS user, not as root. Do not use this runner for
+   pull-request workflows or other untrusted jobs. Keep its registration
+   credentials out of the repository.
+3. Configure the runner user's AWS `iotropolis` profile with access limited
+   to the Terraform state object and its lock object, as described above.
+   Include bucket listing permissions restricted to the state prefix if
+   required by the backend, and KMS permissions if using a customer-managed
+   encryption key.
+4. Create `~/.config/iotropolis/env.tfvars` with restrictive permissions and
+   place the required environment values there. Set `kubeconfig_path` in that
+   file to a kubeconfig readable by the runner user. Keep both files outside
+   the checkout and never commit them. Terraform still needs permissions to
+   manage all configured cluster resources, so protect access to the runner
+   and its OS account accordingly.
+5. Confirm the runner is online and that a reviewed PR's Terraform validation
+   passes before merging a Terraform change.
+
+### Install and register the Pi runner
+
+The opt-in Ansible `github_runner` role supports Ubuntu 24.04 on ARM64.
+It installs a checksum-verified initial runner, a dedicated `github-runner`
+account, Terraform 1.17.1 at `/usr/local/bin/terraform`, and
+`iotropolis-runner.service`. Terraform uses a checksum-verified ARM64 archive
+in a root-owned versioned directory under `/opt/terraform`; keep its Ansible
+version and checksum aligned with both Terraform workflows.
+It does not register with GitHub or provision AWS/kubeconfig/Terraform secrets.
+The current Pi configuration enables the service and Telegram credentials;
+on a fresh host explicitly keep the service disabled until registration and
+deployment credentials are ready. Existing runner binaries are
+left intact so normal GitHub runner self-updates are not downgraded.
+
+From `os/ansible`, install only this role:
+
+```bash
+ansible-playbook -i inventory.yml playbook.yml --tags github_runner \
+  -e github_runner_enabled=true -e github_runner_service_enabled=false --ask-vault-pass
+```
+
+In GitHub, open **Settings > Actions > Runners > New self-hosted runner** and
+select Linux ARM64. The archive is already installed by Ansible. Connect to
+the Pi and open a temporary shell as the runner user:
+
+```bash
+sudo -u github-runner -H /bin/bash
+cd /var/lib/github-runner/runner
+./config.sh --url https://github.com/aaltonja/iotropolis \
+  --name iotropolis-pi --labels iotropolis-deploy --work _work
+exit
+```
+
+Enter GitHub's short-lived registration token at the interactive prompt; do
+not paste tokens into chat, command-line arguments, tracked files, or shell
+history. Keep automatic runner updates enabled. Do not run `svc.sh install`:
+Ansible already owns the systemd service.
+
+Provision the AWS `iotropolis` profile under `/var/lib/github-runner/.aws`,
+the Terraform variables under
+`/var/lib/github-runner/.config/iotropolis/env.tfvars`, and a separate
+kubeconfig under that same configuration directory. All secret files must
+belong to `github-runner:github-runner` with mode `0600`; directories use
+`0700`. Do not reuse the observer's credentials or grant the runner sudo,
+Docker socket, or MicroK8s group access. This role does not install AWS CLI;
+Terraform can use static profile credentials directly. Profiles using
+`credential_process` require the corresponding executable to be installed.
+Do not copy a personal, interactive SSO session as unattended authentication.
+
+Before starting the runner, inspect GitHub Actions for queued deploy jobs:
+cancel any runs that must not apply immediately when a runner comes online.
+Verify the production plan manually as the runner user before the first
+automatic apply, with the same Terraform version as the workflow and the
+runner's variables. Keep plan output local; it can contain sensitive values.
+Do not enable the runner until reviewed workflows are on `main`.
+
+The initial Pi-side check with Terraform 1.17.1 passed backend initialization,
+validation, and a production plan with no changes. The lock file includes the
+`gavinbunney/kubectl` Linux ARM64 package hash verified by
+`terraform providers lock -platform=linux_arm64`; retain this hash for Pi
+validation with `-lockfile=readonly`. This check did not run apply or start
+the runner service.
+
+Then set both `github_runner_enabled` and `github_runner_service_enabled` to
+`true` in `os/ansible/group_vars/all/vars.yml` and run the tagged playbook again.
+Verify `sudo systemctl status iotropolis-runner.service --no-pager` on the Pi
+and confirm that GitHub shows the runner as **Idle**. This starts a persistent
+service; your local computer does not need to stay on.
+
+The service caps CPU at one core and memory at 2 GiB to limit contention with
+the cluster; exceeding the memory limit can interrupt an apply. These limits
+and its separate OS account are not a sandbox against malicious workflows.
+To stop new jobs, disable the deploy workflow in GitHub and stop the service
+on the Pi. Avoid stopping during an apply; first check the active job.
+Setting `github_runner_enabled: false` and rerunning the tagged playbook also
+stops/disables the service, but leaves registration and secrets on disk.
+Unregister the runner in GitHub if retiring the deployment.
+
+After a Terraform change is merged, the runner initializes the S3 backend with
+locking enabled, validates the configuration, then runs `terraform apply
+-auto-approve` with parallelism limited to two operations. Terraform output is
+redirected to private local logs under
+`~/.local/state/iotropolis/deployments/<run-id>-<attempt>/`, alongside the
+applied source commit. Failed commands explicitly fail the Actions job without
+publishing their potentially sensitive output. These logs are not uploaded
+as artifacts; periodically remove old deployment log directories on the Pi
+after investigation, since they are retained until manually removed.
+An `always()` step sends a fixed-format Telegram success/failure/cancellation
+notification with the Actions run link using the root-owned notifier installed
+by the `github_runner` Ansible role. It reuses the existing encrypted vault
+Telegram settings via separate mode-0600 runner-owned copies, not GitHub
+secrets or observer credentials-directory access. No Terraform output,
+application logs, or PR text is sent. Delivery errors explicitly fail the job;
+an earlier apply failure remains failed even if notification delivery succeeds.
+Set `github_runner_telegram_enabled=false` and rerun the role to remove the
+notification credentials and skip sending. A powered-off Pi, offline runner,
+forcibly terminated job, or network outage may prevent notification entirely;
+this is not independent uptime monitoring.
+A successful apply means Terraform completed; it does not
+guarantee that every application is healthy or that a backup can be restored.
+Review the Actions result and follow the relevant post-deployment checks below
+for application or storage changes. A failed or interrupted apply may leave
+some resources updated; inspect the state and cluster before retrying. Do not
+disable state locking or force-unlock to recover.
+
 The dependency lock file selects Helm provider **3.3.0**. Its update from 3.1.1
 was checked with `terraform init -lockfile=readonly`, `terraform validate` and a
 full production plan on 2026-10-22; the plan reported no changes, so no apply was
@@ -154,10 +309,171 @@ All alerts are routed to Telegram via a provisioned Grafana contact point with a
 | `Pod Crash Looping` | Pod restarting frequently |
 | `Pod Not Ready` | Pod in Failed/Unknown phase for 5m |
 | `Endpoint Down` | Blackbox probe failure for 2m |
+| `mTLS Protection Check Failed` | Certificate-free probe fails to return HTTP 403, or its scrape fails, for 2m |
 | `Slow Endpoint Response` | Response time > 3s for 5m |
 | `SSL Certificate Expiring Soon` | TLS cert expires within 14 days |
 | `Pod Error Logs` | > 5 error/exception lines in 5m |
 | `Pod Fatal/Panic Logs` | Any fatal/panic log line |
+
+### Public monitoring probe with mTLS
+
+The public `https://monitoring.<root_domain>` and `https://z2m.<root_domain>`
+endpoints use the Blackbox Exporter `http_2xx_mtls` module, sharing the
+`blackbox-monitoring-mtls` Secret. Home Assistant and Nextcloud retain
+`http_2xx` without a client certificate. The existing job and instance labels
+are preserved so dashboards and alerts continue to use the same series. Both
+modules verify server TLS.
+
+Before applying this configuration, create the `blackbox-monitoring-mtls` TLS
+Secret in the existing `monitoring` namespace using a dedicated Cloudflare
+client certificate. Keep the PEM files outside the repository:
+
+```bash
+set -o pipefail
+kubectl --kubeconfig ~/repos/omat/iotropolis/iotropolis.yaml -n monitoring \
+  create secret tls blackbox-monitoring-mtls \
+  --cert="$HOME/Desktop/pi.pem" --key="$HOME/Desktop/pi.key" \
+  --dry-run=client -o yaml \
+  | kubectl --kubeconfig ~/repos/omat/iotropolis/iotropolis.yaml \
+      -n monitoring apply --server-side -f -
+```
+
+The Secret is managed outside Terraform: only its name is passed to the
+Blackbox Exporter module through `mtls_client_secret_name`. Do not put its
+contents in Terraform variables, state, Helm values, Git, or chat. Back up the
+credential securely; a fresh cluster needs the Secret recreated before rollout.
+Without the Secret, the exporter cannot mount its certificate volume.
+
+The chart mounts the Secret read-only, with permissions limited to the exporter
+user/group. Prometheus selects the module with a per-target `__param_module`
+label via `blackbox_target_modules`. The private key is not mounted into
+Prometheus or used for endpoints assigned to `http_2xx`.
+
+Cloudflare hostname mTLS and enforcement rules are managed separately from
+Terraform. Enable mTLS for each protected hostname and ensure its enforcement
+rule rejects missing, invalid, or revoked client certificates. If rules restrict
+certificate fingerprints, authorize the shared exporter certificate for both
+monitoring and Z2M. Deploying a probe that presents a certificate does not by
+itself require clients to present certificates at Cloudflare.
+
+Review a normal Terraform plan before applying. After rollout, verify the actual
+exporter returns `probe_success 1` for both public monitoring and Z2M URLs using
+`http_2xx_mtls`, Home Assistant and Nextcloud still use `http_2xx`, and a request
+without a client certificate to each protected hostname is blocked after
+Cloudflare enforcement is enabled. The existing certificate-expiry alert checks
+the server certificate, not this client certificate: track the client expiry
+and renew before it expires.
+
+#### Continuous certificate-free protection checks
+
+The separate Prometheus job `blackbox-mtls-denial` probes both entries in
+`local.mtls_endpoints` without a client certificate using `http_403`. It accepts
+only HTTP 403, does not follow redirects, and verifies server TLS. HTTP 200,
+redirects, other status codes, and connection failures fail this check.
+Authenticated availability checks remain in `blackbox-http`; existing uptime,
+latency, and server-certificate alerts are scoped to that job.
+
+Grafana's critical `mTLS Protection Check Failed` alert fires after 2 minutes
+of a failed denial probe or failed scrape, through the existing Telegram
+notification route. Missing all data and query errors remain explicit Grafana
+NoData/Error states. Inspect both
+`probe_success{job="blackbox-mtls-denial"}` and
+`probe_http_status_code{job="blackbox-mtls-denial"}` when troubleshooting.
+Passing denial probes report `probe_success 1` with HTTP status 403.
+
+These probes must originate from a Finnish egress IP allowed by the separate
+country rule. Otherwise that rule can return 403 and mask missing mTLS
+enforcement. Even from Finland, another WAF rule can produce 403: this check
+proves denial, not which rule caused it. Use Cloudflare Security Events to
+attribute blocks. A controlled non-Finnish test with a valid client certificate
+is needed to verify the country restriction separately.
+
+Deployed and verified on 2026-10-28: Prometheus recorded HTTP 403 and
+`probe_success 1` for both denial targets, while fresh authenticated probes
+returned HTTP 200 and `probe_success 1`. A control probe using `http_403`
+against Home Assistant's HTTP 200 response correctly returned `probe_success 0`.
+Grafana provisioned the protection alert and evaluated it as healthy/inactive.
+
+#### Renewal and planned rotation
+
+1. Check the current client certificate's expiry and record its SHA-256
+   fingerprint for identification (neither command prints the private key):
+
+   ```bash
+   openssl x509 -in "$HOME/Desktop/pi.pem" -noout -dates -fingerprint -sha256
+   ```
+
+2. Issue a replacement client certificate in Cloudflare under **SSL/TLS >
+   Client Certificates**. If an enforcement rule allows specific fingerprints,
+   authorize the replacement too. Store the new certificate and key securely.
+3. Test the replacement against the public login page before uploading it:
+
+   ```bash
+   curl --cert "$HOME/Desktop/pi.pem" --key "$HOME/Desktop/pi.key" \
+     --output /dev/null --write-out 'HTTP %{http_code}\n' \
+     --max-time 30 https://monitoring.iotropolis.fi/login
+   ```
+
+   Expect HTTP 200. Also test `https://z2m.iotropolis.fi` with the replacement.
+   Adjust file paths if the replacement has different names.
+4. Rerun the Secret creation/update command above with the replacement files.
+   Restart the exporter to ensure it loads the new credential:
+
+   ```bash
+   kubectl --kubeconfig ~/repos/omat/iotropolis/iotropolis.yaml -n monitoring \
+     rollout restart deployment/blackbox-exporter-prometheus-blackbox-exporter
+   kubectl --kubeconfig ~/repos/omat/iotropolis/iotropolis.yaml -n monitoring \
+     rollout status deployment/blackbox-exporter-prometheus-blackbox-exporter \
+     --timeout=120s
+   ```
+
+5. Confirm Prometheus records
+   `probe_success{job="blackbox-http",instance="https://monitoring.iotropolis.fi"}`
+   as `1`, and check the same query with `instance="https://z2m.iotropolis.fi"`.
+   A ready pod alone does not prove the public probes succeed.
+6. Revoke the old certificate in Cloudflare's **Client Certificates** page.
+   Remove its fingerprint from any explicit allow rules. Verify the old
+   certificate is denied, the new probe still succeeds, and requests without
+   a certificate remain blocked.
+
+Rotation or revocation of this shared certificate affects both monitoring and
+Z2M probes. Updating the Secret does not require a Terraform apply. Never disable
+mTLS or server TLS verification to fix a probe.
+
+#### Emergency revocation and recovery
+
+If the private key is exposed, revoke the affected certificate in Cloudflare
+immediately rather than waiting for a replacement. Remove any explicit allow
+rule for that certificate and verify it no longer grants access. Deleting the
+Kubernetes Secret or local files alone does not revoke a certificate.
+
+The public probe will fail until a replacement is authorized, uploaded to the
+Secret, and loaded by the exporter using the rotation steps above. This outage
+is expected; do not bypass the mTLS requirement to suppress the alert. Revoking
+a certificate shared with another client also removes that client's access.
+
+For cluster recovery, recreate the `monitoring` namespace through the normal
+provisioning workflow, restore the Secret from securely backed-up PEM files
+before the exporter rollout, and verify probe success. If those files are
+unavailable, issue a new client certificate and revoke the lost one. Terraform
+cannot recover the credential because it stores only the Secret's name.
+
+Deployed and verified on 2026-10-28: the reviewed plan updated only the
+Prometheus and Blackbox Exporter releases in place. The exporter returned HTTP
+200 and `probe_success 1` for the public monitoring URL, and Prometheus recorded
+the successful result using `http_2xx_mtls`. Other targets retained `http_2xx`
+and all four endpoint probes succeeded. Requests without a client certificate
+still returned HTTP 403. A post-apply full Terraform plan reported no changes.
+
+Z2M's probe was subsequently switched to `http_2xx_mtls` on 2026-10-28 using the
+same Secret. Only the Prometheus release needed an in-place update. The exporter
+returned HTTP 200 and `probe_success 1`, and Prometheus recorded a successful
+Z2M scrape with `module=http_2xx_mtls`. The post-apply plan reported no changes.
+Cloudflare enforcement was subsequently enabled and verified on 2026-10-28:
+both Z2M and monitoring returned HTTP 403 without a client certificate, while
+fresh exporter probes using the shared certificate returned HTTP 200 and
+`probe_success 1` for both endpoints. The separate Finland-only WAF restriction
+has not been verified from a non-Finnish connection.
 
 ## Home Assistant — manual settings
 
@@ -224,9 +540,9 @@ Alertmanager **0.34.1**, kube-state-metrics **2.20.0**, node-exporter **1.12.1**
 The upgrade preserved the existing monitoring PVCs. After upgrades, verify all
 scrape targets and evaluate the PromQL expressions provisioned by the Grafana
 module; successful scraping alone does not prove endpoint probes succeed.
-Z2M's public probe currently fails intentionally after its Cloudflare Tunnel
-route was removed. The monitored endpoint list still needs a separate decision
-about private Z2M monitoring.
+At that update, Z2M's public probe failed after its Cloudflare Tunnel route was
+removed. Public probing was subsequently restored; its mTLS probe configuration
+and Cloudflare enforcement status are documented above.
 
 The backup image now uses Alpine **3.24**. Set the gitignored `backup_image_tag`
 to the published ARM64 build tag (`sha-ce76ece` for this update) and review a

@@ -1,4 +1,15 @@
 ---
+- name: Reload automatic update timers
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    daemon_reload: true
+    state: restarted
+  loop:
+    - apt-daily.timer
+    - apt-daily-upgrade.timer
+    - iotropolis-maintenance-reboot.timer
+  when: not ansible_check_mode
+
 - name: Restart systemd-resolved
   systemd:
     name: systemd-resolved
