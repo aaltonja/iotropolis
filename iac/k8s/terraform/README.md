@@ -78,15 +78,17 @@ account, Terraform 1.17.1 at `/usr/local/bin/terraform`, and
 `iotropolis-runner.service`. Terraform uses a checksum-verified ARM64 archive
 in a root-owned versioned directory under `/opt/terraform`; keep its Ansible
 version and checksum aligned with both Terraform workflows.
-It does not register with GitHub,
-copy secrets, or start the service by default. Existing runner binaries are
+It does not register with GitHub or provision AWS/kubeconfig/Terraform secrets.
+The current Pi configuration enables the service and Telegram credentials;
+on a fresh host explicitly keep the service disabled until registration and
+deployment credentials are ready. Existing runner binaries are
 left intact so normal GitHub runner self-updates are not downgraded.
 
 From `os/ansible`, install only this role:
 
 ```bash
 ansible-playbook -i inventory.yml playbook.yml --tags github_runner \
-  -e github_runner_enabled=true --ask-vault-pass
+  -e github_runner_enabled=true -e github_runner_service_enabled=false --ask-vault-pass
 ```
 
 In GitHub, open **Settings > Actions > Runners > New self-hosted runner** and
@@ -155,6 +157,17 @@ applied source commit. Failed commands explicitly fail the Actions job without
 publishing their potentially sensitive output. These logs are not uploaded
 as artifacts; periodically remove old deployment log directories on the Pi
 after investigation, since they are retained until manually removed.
+An `always()` step sends a fixed-format Telegram success/failure/cancellation
+notification with the Actions run link using the root-owned notifier installed
+by the `github_runner` Ansible role. It reuses the existing encrypted vault
+Telegram settings via separate mode-0600 runner-owned copies, not GitHub
+secrets or observer credentials-directory access. No Terraform output,
+application logs, or PR text is sent. Delivery errors explicitly fail the job;
+an earlier apply failure remains failed even if notification delivery succeeds.
+Set `github_runner_telegram_enabled=false` and rerun the role to remove the
+notification credentials and skip sending. A powered-off Pi, offline runner,
+forcibly terminated job, or network outage may prevent notification entirely;
+this is not independent uptime monitoring.
 A successful apply means Terraform completed; it does not
 guarantee that every application is healthy or that a backup can be restored.
 Review the Actions result and follow the relevant post-deployment checks below

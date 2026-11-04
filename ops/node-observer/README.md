@@ -5,6 +5,12 @@ Runs **on the Pi**, independent of your Mac. Prometheus/Grafana/Telegram remain
 the continuous monitoring and alerting system; this is a periodic improvement
 maintenance review, not incident remediation. Raw logs remain excluded.
 
+The fixed-format Telegram sender in `notify.py` is also installed separately
+for Terraform deployment notifications. Its `deploy` mode does not read
+observer reports or systemd invocation state; deployment credentials and
+setup are managed by the `github_runner` role. See the
+[deployment guide](../../iac/k8s/terraform/README.md#automated-deployment).
+
 ## Architecture
 
 1. A fixed, root-owned collector reads host temperature/load/disk, allowlisted

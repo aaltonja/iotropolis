@@ -84,6 +84,7 @@ All non-secret variables are in [`group_vars/all/vars.yml`](group_vars/all/vars.
 | `vault_node_observer_github_token` | No default (encrypted vault) | Repo-scoped Contents and Pull requests write PAT; required when enabled |
 | `github_runner_enabled` | `true` | Runner is installed on the current Pi; false stops/disables its service without deleting credentials |
 | `github_runner_service_enabled` | `true` | Keep the registered runner running; set false when bootstrapping a new host until registration and deploy credentials are ready |
+| `github_runner_telegram_enabled` | `true` | Copy the existing `vault_node_observer_telegram_token` and `vault_node_observer_telegram_chat_id` into private runner-owned files for deploy status; false removes those copies |
 | `github_runner_version` | `2.338.2` | Initial Linux ARM64 runner release; existing installations self-update and are not overwritten or downgraded by this role |
 | `github_runner_sha256` | See `vars.yml` | Verified SHA-256 of the initial runner archive; update together with the version |
 | `github_runner_terraform_version` | `1.17.1` | Terraform installed on the Pi for manual deployment checks; keep aligned with both Terraform workflows |
