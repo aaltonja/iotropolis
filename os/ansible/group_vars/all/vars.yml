@@ -52,3 +52,4 @@ github_runner_terraform_sha256: "988e950a1c23058093b0e66ab2d5fb53fc18345ecfbd587
 restic_backup_enabled: true
 restic_backup_schedule_enabled: false
 restic_backup_calendar: "*-*-* 00:30:00 Europe/Helsinki"
+restic_backup_upload_limit_kib: 4096

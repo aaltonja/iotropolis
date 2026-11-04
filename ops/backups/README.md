@@ -71,6 +71,16 @@ ssh rpi5 'sudo systemctl start --no-block iotropolis-backup.service'
 ssh rpi5 'sudo systemctl status iotropolis-backup.service --no-pager'
 ```
 
+All wrapper commands use a positive upload cap, initially **4096 KiB/s**
+(4 MiB/s). An uncapped first upload congested the node's uplink: Terraform's
+S3 backend hit TLS handshake timeouts, and a separate S3 HTTP probe timed out.
+After pausing that upload, the same endpoint responded in about 1.6 seconds.
+The cap preserves capacity for application traffic and deployment control
+requests; lower `restic_backup_upload_limit_kib` if the uplink is slower.
+An initial 50–100 GB upload can take several hours; subsequent transfers
+normally send only new chunks. This does not change S3 storage pricing.
+Missing/invalid rate configuration fails closed, not as an unlimited transfer.
+
 Inspect private details on the Pi:
 
 - `/var/lib/iotropolis-backup/last-success.json`: last complete job, not proof
