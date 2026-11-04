@@ -44,7 +44,7 @@ ansible-playbook -i inventory.yml playbook.yml --tags microk8s --ask-vault-pass
 
 | Role | What it does |
 |---|---|
-| `base` | `apt` upgrade, base packages (`git`, `htop`, `curl`, `vim`, `tmux`, `zsh`), timezone, DNS config (systemd-resolved), conditional reboot |
+| `base` | `apt` upgrade, base packages, automatic stable Ubuntu/Docker apt updates, maintenance-window reboot, timezone, DNS config, conditional reboot during manual full runs |
 | `argon_case` | Installs Argon One V3 control script, deploys fan curve config, ensures `argononed` service is running |
 | `docker` | Installs Docker CE from the official repo (arm64), adds user to `docker` group |
 | `microk8s` | Installs MicroK8s via snap, enables addons, configures UFW firewall rules |
@@ -94,6 +94,48 @@ The runner is enabled on the existing Pi after a successful production apply
 with no resource changes. When provisioning a fresh host, override
 `github_runner_service_enabled=false` until registration, credentials, and
 the initial plan have been verified; then enable the service.
+
+## Automatic OS package maintenance
+
+The `base` role configures unattended-upgrades for Ubuntu release, security,
+and stable `-updates` packages, existing ESM security sources when available,
+and the configured Docker stable apt repository. It does not enable backports,
+proposed packages, distribution release upgrades, or new repositories.
+Package holds, unattended-upgrades blacklists, phased updates, and dependency
+constraints can still defer individual packages; this is not a daily
+`dist-upgrade` guarantee.
+
+Daily schedule in `node_timezone` (currently `Europe/Helsinki`):
+
+| Time | Activity |
+|---|---|
+| 03:00 | Refresh apt package lists |
+| 03:15 | Install eligible unattended upgrades |
+| 04:45 | Reboot only if `/var/run/reboot-required` exists |
+
+Timers do not catch up missed runs after boot. A long package transaction may
+finish after 05:00; do not interrupt dpkg to enforce a hard deadline.
+The separate reboot guard refuses a reboot outside 03:00-05:00 or when it
+detects apt maintenance, a package operation, or a GitHub runner worker.
+A deferred reboot is retried the next day. This process check is best-effort,
+not an interlock with newly starting jobs. Avoid merging deployment PRs in
+the maintenance window. Updates can restart services such as Docker even
+without a reboot, interrupting the tunnel; a reboot interrupts the entire
+single-node cluster.
+
+Apply just this policy without running the full playbook's immediate
+dist-upgrade/reboot tasks:
+
+```bash
+ansible-playbook -i inventory.yml playbook.yml --tags automatic_updates
+```
+
+Inspect `systemctl list-timers --all`, `journalctl -u apt-daily-upgrade.service`,
+`journalctl -u iotropolis-maintenance-reboot.service`, and
+`/var/log/unattended-upgrades/` on the Pi for results and failures.
+This does not configure Telegram notifications for OS maintenance.
+MicroK8s snap refreshes, container images, and Terraform deployments are
+separate mechanisms and are not scheduled by this apt policy.
 
 ## API authorization
 
