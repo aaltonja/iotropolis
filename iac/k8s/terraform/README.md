@@ -578,9 +578,10 @@ Zigbee2MQTT schedules remain suspended. Do not enable them yet:
 - Local HA/Grafana rollback archives pass gzip integrity checks, but reside on
   the workload disk and have not undergone a full restore test.
 - Retention is temporarily disabled in the legacy scripts, not unlimited
-  retention as a final policy. The roughly 4 MB daily database export adds
-  roughly 0.12 GB per month (about USD 0.003/month extra Standard storage at the
-  price below). Do not use daily full 50–100 GB tar uploads as the final design.
+  retention as a final policy. The existing bucket expires objects after 30
+  days, so the roughly 4 MB daily database export should settle at roughly
+  0.12 GB (about USD 0.003/month Standard storage at the price below). Do not use
+  daily full 50–100 GB tar uploads as the final design.
 
 The agreed target is **client-side encrypted Restic backups to AWS S3 Standard**
 with **7 daily, 4 weekly and 3 monthly** recovery points. Unchanged file chunks
@@ -589,12 +590,17 @@ The repository password must be stored outside the Pi as well as in the
 encrypted Ansible vault. Losing it makes the backups unrecoverable.
 This target is **not provisioned or enabled by the legacy safety fix**.
 
-Before provisioning, verify bucket region, public-access blocking, versioning
-and lifecycle rules using an authorized AWS identity. The current backup
-identity can list objects but cannot inspect those settings. Exclude the
-active Restic prefix from automatic object expiration and transitions to
-offline archive classes. Restic needs old chunks available for normal
-maintenance as well as recovery. S3 Standard is selected to avoid retrieval
+Bucket settings were verified read-only using the local `iotropolis` AWS
+profile: **eu-north-1**, all four public-access blocks enabled, default SSE-S3
+encryption, versioning not enabled, and an enabled **30-day expiration rule
+covering every object**. The Kubernetes backup identity cannot inspect these
+settings. Do not initialize Restic in this bucket: its lifecycle would delete
+chunks still referenced by retained snapshots. Prefer a separate private
+backup bucket with no age-based expiration or offline archive transitions;
+leave the legacy bucket policy unchanged.
+
+Restic needs old chunks available for normal maintenance as well as recovery.
+S3 Standard is selected to avoid retrieval
 charges and minimum-storage-duration penalties during pruning; do not
 silently replace it with Glacier or Intelligent-Tiering's optional archive
 tiers. Bucket versioning can retain deleted chunks and add costs; assess its
