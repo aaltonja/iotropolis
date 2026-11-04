@@ -45,6 +45,8 @@ jobs:
           log_dir="$HOME/.local/state/iotropolis/deployments/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           mkdir -p "$log_dir"
           trap 'echo "::error::Terraform deployment failed. Inspect private logs on the Pi: $log_dir"' ERR
+          exec 9>/var/lib/iotropolis-maintenance/operation.lock
+          flock --exclusive --timeout 1200 9
           git rev-parse HEAD > "$log_dir/commit"
           terraform init -input=false -lockfile=readonly -no-color > "$log_dir/init.log" 2>&1
           terraform fmt -check -recursive > "$log_dir/fmt.log" 2>&1

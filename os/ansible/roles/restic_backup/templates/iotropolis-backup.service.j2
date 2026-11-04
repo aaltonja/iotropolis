@@ -1,0 +1,22 @@
+[Unit]
+Description=Application-consistent encrypted backups to S3
+After=network-online.target iotropolis-backup-recover.service
+Requires=iotropolis-backup-recover.service
+Wants=network-online.target
+OnFailure=iotropolis-backup-failed.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/python3 /opt/iotropolis-backup/backup.py run{% if restic_backup_schedule_enabled | bool %} --retention{% endif %}
+
+ExecStartPost=/usr/bin/python3 /opt/iotropolis-backup/notify.py --stage backup --result success --credentials /etc/iotropolis-backup/telegram
+ExecStopPost=/usr/bin/python3 /opt/iotropolis-backup/backup.py recover
+TimeoutStartSec=24h
+TimeoutStopSec=15min
+Nice=10
+IOWeight=25
+CPUQuota=100%
+MemoryHigh=1G
+MemoryMax=2G
+PrivateTmp=true

@@ -20,8 +20,8 @@ def outcome_path(state, invocation):
 
 def stage_name(value):
     stage = value.split("-", 1)[0]
-    if stage not in ("collector", "review", "deploy"):
-        raise argparse.ArgumentTypeError("Notification stage must be collector, review, or deploy")
+    if stage not in ("collector", "review", "deploy", "backup"):
+        raise argparse.ArgumentTypeError("Notification stage must be collector, review, deploy, or backup")
     return stage
 
 
@@ -98,6 +98,14 @@ def main():
     parser.add_argument("--attempt")
     arguments = parser.parse_args()
     try:
+        if arguments.stage == "backup":
+            if arguments.result not in ("success", "failure") or arguments.credentials is None:
+                raise ValueError("Backup result and credentials are required")
+            status = "completed" if arguments.result == "success" else "failed"
+            send(arguments.credentials,
+                 f"Encrypted S3 backup: {status}.\nDetails remain on the Pi; this is not a restore test.")
+            print("backup: Telegram status delivered")
+            return
         if arguments.stage == "deploy":
             text = deployment_message(
                 arguments.result, arguments.repository, arguments.run_id, arguments.attempt

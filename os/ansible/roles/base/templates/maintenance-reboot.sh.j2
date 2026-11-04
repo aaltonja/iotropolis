@@ -15,6 +15,25 @@ for service in apt-daily.service apt-daily-upgrade.service; do
     fi
 done
 
+for service in iotropolis-backup.service iotropolis-backup-restore-check.service iotropolis-backup-recover.service; do
+    [[ -f "/etc/systemd/system/$service" ]] || continue
+    if ! backup_state=$(systemctl show --value --property=ActiveState "$service"); then
+        echo "Cannot check backup service; refusing reboot." >&2
+        exit 1
+    fi
+    case "$backup_state" in
+        active|activating|deactivating|reloading)
+            echo "Reboot deferred: backup service is busy ($service)."
+            exit 0
+            ;;
+        inactive|failed) ;;
+        *)
+            echo "Unknown backup service state; refusing reboot." >&2
+            exit 1
+            ;;
+    esac
+done
+
 if pgrep -f '[/]Runner.Worker|^(/usr/bin/)?(apt|apt-get|dpkg|unattended-upgrade)( |$)' >/dev/null; then
     echo "Reboot deferred: a runner job or package operation is active."
     exit 0
