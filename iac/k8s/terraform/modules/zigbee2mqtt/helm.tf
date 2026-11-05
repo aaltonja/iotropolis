@@ -9,7 +9,7 @@ resource "helm_release" "zigbee2mqtt" {
     {
       nameOverride = var.release_name
       image = {
-        tag = "2.10.0"
+        tag = "2.14.3"
       }
       ingress = {
         enabled = true
