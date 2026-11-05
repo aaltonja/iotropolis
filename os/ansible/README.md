@@ -91,7 +91,7 @@ All non-secret variables are in [`group_vars/all/vars.yml`](group_vars/all/vars.
 | `github_runner_terraform_version` | `1.17.1` | Terraform installed on the Pi for manual deployment checks; keep aligned with both Terraform workflows |
 | `github_runner_terraform_sha256` | See `vars.yml` | SHA-256 from the official Terraform Linux ARM64 release checksums; update with the Terraform version |
 | `restic_backup_enabled` | `true` | Foundation installed on the current Pi; does not initialize, schedule, delete or disable existing backups |
-| `restic_backup_schedule_enabled` | `false` | Enable daily backup timer and 7/4/3 retention only after isolated production recovery checks |
+| `restic_backup_schedule_enabled` | `true` | Daily backup timer and 7/4/3 retention; enabled after successful isolated production recovery |
 | `restic_backup_calendar` | `*-*-* 00:30:00 Europe/Helsinki` | Daily local staging/backup start, before apt maintenance |
 | `restic_backup_upload_limit_kib` | `5120` | Restic upload cap in KiB/s (5 MiB/s, about 42 Mbit/s); must be positive; verify node connectivity when tuning |
 | `vault_restic_repository` | No default (encrypted vault) | S3 URL for the dedicated private Stockholm repository |
@@ -118,8 +118,8 @@ ansible-playbook playbook.yml --tags restic_backup -e restic_backup_enabled=true
 Root uses `sudo /usr/local/sbin/iotropolis-restic <command>` on the Pi.
 The wrapper loads root-only files without sourcing shell code and always uses
 S3 Standard. Credentials, password and local Restic cache are root-only.
-The [application backup service](../../ops/backups/README.md) is installed, but
-its timer/retention remain disabled until recovery validation. Repository
+The [application backup service](../../ops/backups/README.md) runs daily at
+00:30 Europe/Helsinki with 7/4/3 retention after recovery validation. Repository
 creation is never automatic. Backup status reuses the existing
 `vault_node_observer_telegram_token` and `vault_node_observer_telegram_chat_id`.
 Setting
@@ -130,15 +130,16 @@ Save the Restic password to a password manager outside the Pi. The encrypted
 vault in Git is an additional recovery copy, dependent on its own vault
 password. Never paste either password in chat, issues, PRs or logs.
 Losing the Restic password makes the encrypted backups unrecoverable.
-Legacy tar/SQL jobs remain separate and are not client-side encrypted.
+Legacy tar/SQL CronJobs and their dedicated image are retired.
 
 The current Pi has the foundation installed and a version-2 S3 repository
 initialized. A synthetic 64 KiB fixture passed encrypted backup, full repository
 check and byte-for-byte restore. A second unchanged backup added zero data
-bytes. The 7/4/3 retention command was dry-run only. These checks do **not**
-establish production recovery readiness: no application data has been ingested,
-the daily schedule is gated pending production recovery checks. The user has
-confirmed that the password is saved in the off-node password manager.
+bytes. Full production recovery passed on 2026-11-04 at 23:44 Europe/Helsinki:
+48,090 files verified, two SQLite integrity checks, and 127 PostgreSQL tables
+imported in isolation. This does not test application startup or a full node
+rebuild. The password is saved in the off-node password manager. Backup and
+manual restore-test success/failure send separate fixed-format Telegram status.
 
 ## Automatic OS package maintenance
 

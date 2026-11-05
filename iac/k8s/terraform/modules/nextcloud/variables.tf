@@ -43,23 +43,3 @@ variable "redis_password" {
   type        = string
   sensitive   = true
 }
-
-variable "s3_backup_bucket_base_path" {
-  description = "Base path for the S3 backup bucket"
-  type        = string
-}
-
-variable "s3_backup_bucket_access_key" {
-  description = "Access key for the S3 backup bucket"
-  type        = string
-}
-
-variable "s3_backup_bucket_secret_key" {
-  description = "Secret key for the S3 backup bucket"
-  type        = string
-}
-
-variable "backup_image_tag" {
-  description = "Tag of the backup image"
-  type        = string
-}

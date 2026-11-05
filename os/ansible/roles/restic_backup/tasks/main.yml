@@ -189,18 +189,38 @@
           Description=Full isolated S3 file and PostgreSQL recovery check
           After=network-online.target
           Wants=network-online.target
+          OnFailure=iotropolis-backup-restore-failed.service
 
           [Service]
           Type=oneshot
           UMask=0077
           ExecStart=/usr/bin/python3 /opt/iotropolis-backup/restore_check.py
+          ExecStartPost=/usr/bin/python3 /opt/iotropolis-backup/notify.py --stage restore --result success --credentials /etc/iotropolis-backup/telegram
           TimeoutStartSec=24h
           TimeoutStopSec=15min
           CPUQuota=100%
-          MemoryHigh=1G
+          MemoryHigh=1536M
           MemoryMax=2G
           Nice=10
           IOWeight=25
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload backup units
+
+    - name: Install restore failure notification service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/iotropolis-backup-restore-failed.service
+        content: |
+          [Unit]
+          Description=Report isolated S3 recovery test failure
+          Wants=network-online.target
+          After=network-online.target
+
+          [Service]
+          Type=oneshot
+          UMask=0077
+          ExecStart=/usr/bin/python3 /opt/iotropolis-backup/notify.py --stage restore --result failure --credentials /etc/iotropolis-backup/telegram
         owner: root
         group: root
         mode: "0644"

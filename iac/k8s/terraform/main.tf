@@ -109,15 +109,9 @@ module "zigbee2mqtt" {
 
   cluster_issuer = module.cert-manager.cluster_issuer
 
-  s3_backup_bucket_base_path  = var.s3_backup_bucket_base_path
-  s3_backup_bucket_access_key = var.s3_backup_bucket_access_key
-  s3_backup_bucket_secret_key = var.s3_backup_bucket_secret_key
-
   root_domain = var.root_domain
 
   gui_auth_token = var.z2m_gui_auth_token
-
-  backup_image_tag = var.backup_image_tag
 
   depends_on = [module.mqtt, module.ingress-nginx, module.homeassistant]
 }
@@ -130,13 +124,7 @@ module "homeassistant" {
 
   cluster_issuer = module.cert-manager.cluster_issuer
 
-  s3_backup_bucket_base_path  = var.s3_backup_bucket_base_path
-  s3_backup_bucket_access_key = var.s3_backup_bucket_access_key
-  s3_backup_bucket_secret_key = var.s3_backup_bucket_secret_key
-
   root_domain = var.root_domain
-
-  backup_image_tag = var.backup_image_tag
 
   depends_on = [module.mqtt, module.ingress-nginx]
 }
@@ -146,17 +134,11 @@ module "nextcloud" {
 
   cluster_issuer = module.cert-manager.cluster_issuer
 
-  s3_backup_bucket_base_path  = var.s3_backup_bucket_base_path
-  s3_backup_bucket_access_key = var.s3_backup_bucket_access_key
-  s3_backup_bucket_secret_key = var.s3_backup_bucket_secret_key
-
   root_domain = var.root_domain
 
   nextcloud_admin_password = var.nextcloud_admin_password
   nextcloud_db_password    = var.nextcloud_db_password
   redis_password           = var.nextcloud_redis_password
-
-  backup_image_tag = var.backup_image_tag
 
   depends_on = [module.ingress-nginx, module.cert-manager]
 }

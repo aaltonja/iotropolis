@@ -27,7 +27,7 @@ iotropolis/
 |---|---|---|
 | Physical node OS | Ansible | [os/ansible/README.md](os/ansible/README.md) |
 | Kubernetes workloads | Terraform + Helm; merged changes applied by a Pi-hosted GitHub Actions runner | [iac/k8s/terraform/README.md](iac/k8s/terraform/README.md) |
-| Encrypted backups | Restic + dedicated private AWS S3 bucket; schedule gated by recovery tests | [ops/backups/README.md](ops/backups/README.md) |
+| Encrypted backups | Restic + private AWS S3; daily 00:30, 7/4/3 retention; full file/database recovery tested | [ops/backups/README.md](ops/backups/README.md) |
 | Dependency updates | Renovate | [.github/renovate.json](.github/renovate.json) |
 | Workflow validation | actionlint with the Pi runner label declared in `.github/actionlint.yaml` | [.github/workflows/](.github/workflows/) |
 | Agent GitHub access | GitHub MCP server | [.mcp.json](.mcp.json) |
