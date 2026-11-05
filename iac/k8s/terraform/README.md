@@ -30,6 +30,9 @@ release of the current major, then **34.0.5**, verify it, then **35.0.2**.
 Both Apache images must be pinned to their verified multi-platform digest and
 include ARM64. The official images provide their own compatible PHP runtime;
 the host's Python/Ubuntu and PostgreSQL 17 remain unchanged.
+The startup probe allows up to roughly 15 minutes for entrypoint migrations
+before liveness checks apply; Helm waits up to 20 minutes. Prefetch the pinned
+image first so download time does not consume that maintenance allowance.
 
 Before each major transition, complete a fresh application-consistent encrypted
 backup and retain its snapshot outside ordinary daily retention. During this
@@ -49,6 +52,16 @@ the application upgrade; never force unsupported apps or reset the database.
 If rollback is needed, restore matching files/config and PostgreSQL data with
 the old image, rather than only reverting its tag. After the final upgrade,
 complete another backup and leave routine updates/alerts enabled.
+
+### Grafana chart 14 maintenance
+
+Charts 13/14 introduce the default distroless image, read-only root filesystem,
+an `emptyDir` for `/tmp`, and values-schema validation. Render with the existing
+private values before upgrading; do not bypass schema errors. This deployment
+uses native provisioned alerting/datasources and the persistent `/var/lib/grafana`
+volume, not Docker entrypoint `GF_*__FILE` or `GF_INSTALL_PLUGINS` conventions.
+Keep the PVC and verify `/api/health`, datasources, dashboards and provisioned
+alerts afterwards. Do not rely on a shell being present in a distroless image.
 
 ### Loki chart 21 maintenance
 
