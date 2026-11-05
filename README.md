@@ -102,12 +102,12 @@ for the deployed versions and verification evidence.
   plan; test in isolation before merging. Changing the container image alone is
   not a migration. Acceptance must include Nextcloud database access and
   authenticated file operations.
-- [ ] **Verify Nextcloud administrator password login.** Nextcloud 35.0.2
+- [x] **Verify Nextcloud administrator password login.** The owner confirmed
+  successful interactive administrator login on **2026-11-05**. Nextcloud 35.0.2
   passed authenticated WebDAV read/write/delete using a temporary app token
-  that was revoked. Password-based administrator login was not verified:
-  the stored Kubernetes password returned HTTP 401 during the intermediate
-  check. Check the real interactive login/2FA and whether the secret is stale;
-  do not reset the password or overwrite credentials without approval.
+  that was revoked. The earlier HTTP 401 with the stored Kubernetes password
+  does not indicate a failed interactive login. No password was reset;
+  synchronization of that stored secret was not verified.
 - [ ] **Refresh recovery acceptance after the major updates and review pins.**
   Run the existing isolated full recovery test against a current production
   snapshot in a suitable maintenance window, record its receipt/limitations,
