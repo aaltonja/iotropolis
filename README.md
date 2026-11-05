@@ -71,6 +71,54 @@ Verify the actual ARM64 runtime before deploying security updates, and follow
 the application's supported upgrade path, especially for Nextcloud major
 versions.
 
+## TODO / deferred maintenance
+
+Reviewed **2026-11-05**, after the application maintenance batch. These are
+deliberately deferred follow-ups, not authorization to change the live node.
+Normal backups, alerts and dependency review continue during the quiet period.
+Update this checklist when work is completed; do not rely on chat history.
+See the [maintenance acceptance](iac/k8s/terraform/README.md#application-maintenance-acceptance-2026-11-05)
+for the deployed versions and verification evidence.
+
+- [ ] **Full node rebuild and restored application startup.** Wait for spare
+  hardware or a suitable isolated environment; never wipe the current node for
+  this test. Provision the OS/node with Ansible, rebuild the cluster/workloads
+  with Terraform, restore matching application files/configuration/databases
+  from S3, and verify application startup, login, file access and integrations.
+  Record the steps, gaps and result as a repeatable recovery runbook. The
+  existing isolated recovery verified 48,090 files, two SQLite integrity checks
+  and a PostgreSQL import with 127 tables; it did **not** prove application
+  startup or full OS/node recovery. See [recovery testing](ops/backups/README.md#isolated-full-recovery-test).
+- [ ] **Ubuntu 24.04 -> 26 LTS, in a separate maintenance window.** Keep 24.04
+  until ARM64 MicroK8s, Docker, Argon One V3 and GitHub runner compatibility and
+  a full OS/NVMe recovery method are established. Deliberately adapt/test the
+  runner role's Ubuntu assertion and release-specific dependencies first.
+  Verify local access, fresh backups, networking, cooling, storage, applications
+  and a successful post-upgrade backup. Do not combine with DB/cluster upgrades.
+  See [Ubuntu readiness](os/ansible/README.md#validation-and-ubuntu-release-readiness).
+- [ ] **PostgreSQL 17 -> 18 data migration.** Renovate [PR #39](https://github.com/aaltonja/iotropolis/pull/39)
+  remains intentionally open. Prepare a supported migration procedure,
+  application compatibility checks, a fresh backup and a matching-data rollback
+  plan; test in isolation before merging. Changing the container image alone is
+  not a migration. Acceptance must include Nextcloud database access and
+  authenticated file operations.
+- [ ] **Verify Nextcloud administrator password login.** Nextcloud 35.0.2
+  passed authenticated WebDAV read/write/delete using a temporary app token
+  that was revoked. Password-based administrator login was not verified:
+  the stored Kubernetes password returned HTTP 401 during the intermediate
+  check. Check the real interactive login/2FA and whether the secret is stale;
+  do not reset the password or overwrite credentials without approval.
+- [ ] **Refresh recovery acceptance after the major updates and review pins.**
+  Run the existing isolated full recovery test against a current production
+  snapshot in a suitable maintenance window, record its receipt/limitations,
+  and retain the newly accepted point before retiring any older one.
+  Separately review the extra `pre-nextcloud-35-from33` / `pre-nextcloud-35-from34`
+  rollback snapshots after the new version has settled; they are outside normal
+  daily retention and accumulate storage cost. These rollback points and the
+  successful post-upgrade backup are **not** new full restore-test acceptances.
+  Keep the currently accepted recovery point until its replacement is verified.
+  See [backup operation and retention](ops/backups/README.md).
+
 ## Hardware
 
 - **Node**: Raspberry Pi 5 in Argon One V3 case
