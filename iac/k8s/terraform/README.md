@@ -614,9 +614,10 @@ application-consistent backup before each major transition. Three cron cycles
 and the preview migration completed on 34 before proceeding. Final acceptance
 verified maintenance off, no pending database upgrade, the login endpoint and
 authenticated WebDAV write/read/delete. The temporary acceptance token was
-revoked and the test file removed. Password-based administrator login was not
-validated: the stored Kubernetes password returned 401 during the intermediate
-check; no account password was reset.
+revoked and the test file removed. The owner subsequently confirmed successful
+interactive administrator login on 2026-11-05. The stored Kubernetes password
+returned 401 during the intermediate automated check; no account password was
+reset and synchronization of that secret was not verified.
 
 All ten PVC identities were preserved, all active cluster pods were Ready, and
 all six external probes passed. Grafana retained its four dashboards, two
