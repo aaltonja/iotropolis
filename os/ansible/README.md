@@ -160,7 +160,9 @@ Same-track snap patch releases remain managed by snapd.
 Renovate watches the official Snap Store's **classic ARM64 latest/stable**
 release using a custom datasource in [its configuration](../../.github/renovate.json).
 It proposes the release's major/minor as `microk8s_channel`, including future
-major versions, without the other dependencies' Monday creation window.
+major versions, without the other dependencies' daily 05:00-08:00
+Europe/Helsinki PR creation window. This window permits PR creation when hosted
+Renovate runs; it does not schedule an exact execution time or enable auto-merge.
 Detection happens on the hosted Renovate app's next run, not immediately on
 publication. The Dependency Dashboard and PRs provide the notification; GitHub
 watch/notification settings determine delivery. There is no separate Telegram
