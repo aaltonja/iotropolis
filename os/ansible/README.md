@@ -138,8 +138,11 @@ check and byte-for-byte restore. A second unchanged backup added zero data
 bytes. Full production recovery passed on 2026-11-04 at 23:44 Europe/Helsinki:
 48,090 files verified, two SQLite integrity checks, and 127 PostgreSQL tables
 imported in isolation. This does not test application startup or a full node
-rebuild. The password is saved in the off-node password manager. Backup and
-manual restore-test success/failure send separate fixed-format Telegram status.
+rebuild. The password is saved in the off-node password manager. Routine backup
+success is silent; backup failures and infrequent manual restore-test outcomes
+send fixed-format Telegram status. An independent GitHub-hosted
+[36-hour freshness check](../../ops/backups/README.md#independent-freshness-alert)
+alerts once per incident even if the Pi is offline.
 
 ## Explicit MicroK8s minor upgrades
 

@@ -199,13 +199,16 @@ def run(retention):
             subprocess.run([
                 RESTIC, "forget", "--tag", "production", "--group-by", "host,paths",
                 "--keep-daily", "7", "--keep-weekly", "4", "--keep-monthly", "3",
+                "--keep-tag", "recovery-accepted",
             ], check=True)
             if datetime.now(timezone.utc).weekday() == 6:
                 subprocess.run([RESTIC, "prune", "--max-repack-size", "1G"], check=True)
-        atomic_json(STATE / "last-success.json", {
+        receipt = {
             "completed_utc": datetime.now(timezone.utc).isoformat(),
             "retention_enabled": retention,
-        })
+        }
+        subprocess.run(["/usr/bin/python3", "/opt/iotropolis-backup/freshness.py", "publish"], check=True)
+        atomic_json(STATE / "last-success.json", receipt)
         print("Encrypted production backup and repository check completed", flush=True)
 
 

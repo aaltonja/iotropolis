@@ -24,6 +24,7 @@
           - ca-certificates
           - rsync
           - python3
+          - python3-boto3
         state: present
         update_cache: true
         lock_timeout: 900
@@ -96,6 +97,7 @@
       loop:
         - backup.py
         - restore_check.py
+        - freshness.py
 
     - name: Install shared status notifier
       ansible.builtin.copy:
