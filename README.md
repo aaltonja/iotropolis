@@ -76,7 +76,7 @@ versions.
 - **Node**: Raspberry Pi 5 in Argon One V3 case
 - **Storage**: 465 GB NVMe (boot + cluster storage)
 - **Zigbee coordinator**: Sonoff Zigbee 3.0 USB Dongle Plus V2
-- **Kubernetes**: MicroK8s `1.35/stable` (single-node, multi-node expansion planned)
+- **Kubernetes**: MicroK8s `1.36/stable` (single-node); [explicit guarded upgrades](os/ansible/README.md#explicit-microk8s-minor-upgrades)
 
 ## Tunnel / remote access
 

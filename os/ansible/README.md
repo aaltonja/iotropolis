@@ -36,8 +36,8 @@ ansible-playbook -i inventory.yml playbook.yml --check --ask-vault-pass
 # Apply
 ansible-playbook -i inventory.yml playbook.yml --ask-vault-pass
 
-# Run only a specific role
-ansible-playbook -i inventory.yml playbook.yml --tags microk8s --ask-vault-pass
+# Run a tagged role (not the full provisioning/dist-upgrade play)
+ansible-playbook -i inventory.yml playbook.yml --tags restic_backup
 ```
 
 ## Roles
@@ -64,7 +64,7 @@ All non-secret variables are in [`group_vars/all/vars.yml`](group_vars/all/vars.
 | `node_timezone` | `Europe/Helsinki` | System timezone |
 | `node_dns_servers` | `1.1.1.1 8.8.8.8 2001:14b8:1000::21` | Nameservers written to systemd-resolved — max 3 to stay within Kubernetes pod DNS limit |
 | `node_fallback_dns` | `9.9.9.9` | Fallback DNS written to systemd-resolved |
-| `microk8s_channel` | `1.35/stable` | MicroK8s snap channel |
+| `microk8s_channel` | `1.36/stable` | Explicit MicroK8s snap track; existing channel switches require the dedicated maintenance playbook |
 | `microk8s_addons` | `[rbac, dns, hostpath-storage, metrics-server]` | Addons to enable; RBAC enforces API authorization instead of MicroK8s' permissive `AlwaysAllow` mode |
 | `microk8s_container_log_max_size` | `10Mi` | Max size per container log file before rotation |
 | `microk8s_container_log_max_files` | `5` | Max rotated log files kept per container (limits promtail memory at startup) |
@@ -140,6 +140,43 @@ bytes. Full production recovery passed on 2026-11-04 at 23:44 Europe/Helsinki:
 imported in isolation. This does not test application startup or a full node
 rebuild. The password is saved in the off-node password manager. Backup and
 manual restore-test success/failure send separate fixed-format Telegram status.
+
+## Explicit MicroK8s minor upgrades
+
+Use the [dedicated playbook](upgrade-microk8s.yml), not a full provisioning run:
+
+```bash
+ansible-playbook upgrade-microk8s.yml --check -e microk8s_upgrade_confirm=true
+ansible-playbook upgrade-microk8s.yml -e microk8s_upgrade_confirm=true
+```
+
+The target is `microk8s_channel`; `microk8s_upgrade_confirm` defaults to false and
+must be supplied for each invocation after release-note review and downtime
+approval. No cron, unattended minor upgrade, automatic merge-triggered upgrade
+or automatic downgrade is configured. The ordinary MicroK8s role refuses
+channel changes on existing installations; fresh installs still use the channel.
+Same-track snap patch releases remain managed by snapd.
+
+The [guarded tool](roles/microk8s/files/upgrade.py) supports only a healthy
+single-node Kubernetes 1.x cluster and one minor forward at a time. It locks
+both backup staging and shared maintenance, requires a successful application
+backup under 24 hours old and an available full recovery acceptance snapshot.
+Before refreshing, it makes a fresh `microk8s dbctl` archive plus private
+args/certificates/credentials archives, uploads them encrypted to Restic with
+tag `cluster-upgrade`, then downloads and SHA-256 verifies each file. These
+archives supplement application backups; they are not a tested full rebuild.
+Cluster-upgrade snapshots are outside daily `production` retention: review
+and remove obsolete ones manually only after accepting the upgrade.
+
+A systemd oneshot continues independently of SSH. Inspect
+`journalctl -u iotropolis-microk8s-upgrade.service` on failure and the root-only
+`/var/lib/iotropolis-backup/cluster-upgrades/last-success.json` on success.
+The tool waits for node, pods and controllers to be ready and requires unchanged
+PV/PVC UIDs and specifications. Addons/CNI are not disabled or re-enabled.
+On an already healthy matching version/track it performs no refresh.
+The check-mode command validates Ansible inputs only, not the live tool's
+preflight. A failure is explicit; never assume snap revert is a supported
+Kubernetes datastore downgrade. Single-node upgrades cause a service outage.
 
 ## Automatic OS package maintenance
 
