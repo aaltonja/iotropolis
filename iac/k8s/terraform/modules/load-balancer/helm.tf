@@ -10,6 +10,10 @@ resource "helm_release" "metallb" {
 
   values = [
     yamlencode({
+      # This cluster uses L2Advertisement only; FRR-K8s is a BGP backend.
+      frrk8s = {
+        enabled = false
+      }
       controller = {
         tolerations = []
       }
