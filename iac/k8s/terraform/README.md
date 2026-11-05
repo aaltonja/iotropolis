@@ -558,19 +558,21 @@ The Nextcloud application image is pinned independently of the Helm chart in
 [`modules/nextcloud/helm.tf`](modules/nextcloud/helm.tf). The chart's `appVersion`
 does not identify the PHP version running in the container.
 
-The configured image is `nextcloud:33.0.10-apache`, pinned to multi-platform digest
-`sha256:a4f8627d317e6de663b700f6a0d022530f038980930a4b81e967e7c19501b839`.
-Its Linux ARM64 image was run locally and verified to contain PHP **8.4.27** and
-Nextcloud **33.0.10**. PHP 8.4.27 fixes
+The configured image is `nextcloud:35.0.2-apache`, pinned to multi-platform digest
+`sha256:6b015097ca6c30f97d172365f886c27f865e16f8e6ac2d1e80bc1433bc2580da`.
+The running MicroK8s Linux ARM64 container was verified on 2026-11-05 to contain
+PHP **8.5.12** and Nextcloud **35.0.2**. The earlier 33.0.10 update supplied
+PHP 8.4.27, which fixes
 [CVE-2026-109618 and CVE-2026-109619](https://www.php.net/archive/2026.php#2026-10-21-5),
-which affect web-facing PHP, including Apache mod_php. This verification applies
-to ARM64, the architecture selected by this deployment.
+which affect web-facing PHP, including Apache mod_php. Runtime verification
+applies to ARM64, the architecture selected by this deployment.
 
-Before deploying this update:
+For subsequent image updates:
 
 1. Verify that a recoverable Nextcloud data and PostgreSQL backup is available.
-   The update from 33.0.0 to 33.0.10 can also upgrade persisted application/database
-   state; reverting the image alone is not a safe rollback.
+   Image updates can also upgrade persisted application/database state;
+   reverting the image alone is not a safe rollback. Follow the sequential major
+   maintenance procedure above when changing major versions.
 2. From this directory, run `terraform plan -var-file=env.tfvars` and review the
    changes. Apply only after approval, using the normal Terraform workflow above.
 3. After rollout, verify readiness, the running image ID and PHP version against
@@ -582,9 +584,8 @@ Before deploying this update:
    kubectl --kubeconfig ~/repos/omat/iotropolis/iotropolis.yaml -n nextcloud exec deployment/nextcloud -c nextcloud -- php -v
    ```
 
-   The verified ARM64 manifest digest is
-   `sha256:15531d894b5267cba3d0e001c3329c70b4e31ca5f4f0ae14c0a8c0cb57b1956d`;
-   runtimes may report this platform digest rather than the multi-platform digest.
+   Runtimes may report a platform digest rather than the multi-platform digest;
+   verify that it belongs to the pinned image.
    Also check Nextcloud login and file upload/download after the upgrade.
 
 For future updates, select an official Apache image within the supported
@@ -601,9 +602,33 @@ and namespace-scoped permissions are retired. Cluster authorization
 must also enforce RBAC, configured by the MicroK8s Ansible addon list; removing a
 token alone does not fix a cluster using `AlwaysAllow`.
 
+## Application maintenance acceptance (2026-11-05)
+
+The completed maintenance upgraded Prometheus to chart **29.40.3**, blackbox
+exporter to **11.20.2**, Grafana to **14.3.1** (application **13.3.0**) and Loki to
+**21.0.0** (application **3.7.9**). The unused Uptime Kuma module now specifies
+chart **4.2.0**; it remains uninstantiated and no new service was deployed.
+
+Nextcloud was upgraded **33.0.10 -> 34.0.5 -> 35.0.2**, with a fresh retained
+application-consistent backup before each major transition. Three cron cycles
+and the preview migration completed on 34 before proceeding. Final acceptance
+verified maintenance off, no pending database upgrade, the login endpoint and
+authenticated WebDAV write/read/delete. The temporary acceptance token was
+revoked and the test file removed. Password-based administrator login was not
+validated: the stored Kubernetes password returned 401 during the intermediate
+check; no account password was reset.
+
+All ten PVC identities were preserved, all active cluster pods were Ready, and
+all six external probes passed. Grafana retained its four dashboards, two
+datasources, fifteen alert rules and Telegram contact point; Loki still returned
+recent logs. PostgreSQL remains on **17**; version 18 requires a separate data
+migration and is deliberately deferred. Pre-33 and pre-34 rollback snapshots
+remain outside normal production retention; they are not new full restore-test
+acceptances. The previously accepted recovery point remains intact.
+
 ## Monitoring and backup image updates (2026-10-22)
 
-The Prometheus chart is pinned to **29.37.1** (Prometheus **3.15.1**,
+At that maintenance, the Prometheus chart was pinned to **29.37.1** (Prometheus **3.15.1**,
 Alertmanager **0.34.1**, kube-state-metrics **2.20.0**, node-exporter **1.12.1**).
 The upgrade preserved the existing monitoring PVCs. After upgrades, verify all
 scrape targets and evaluate the PromQL expressions provisioned by the Grafana
