@@ -22,6 +22,16 @@ The S3 backend uses Terraform's native lockfile (`use_lockfile = true`) to seria
 
 ## Automated deployment
 
+### Grafana chart 14 maintenance
+
+Charts 13/14 introduce the default distroless image, read-only root filesystem,
+an `emptyDir` for `/tmp`, and values-schema validation. Render with the existing
+private values before upgrading; do not bypass schema errors. This deployment
+uses native provisioned alerting/datasources and the persistent `/var/lib/grafana`
+volume, not Docker entrypoint `GF_*__FILE` or `GF_INSTALL_PLUGINS` conventions.
+Keep the PVC and verify `/api/health`, datasources, dashboards and provisioned
+alerts afterwards. Do not rely on a shell being present in a distroless image.
+
 For Renovate provider updates, review release/migration notes, the provider
 constraint and generated lockfile together, then obtain a private real plan
 before merging. PR `validate` does not use cluster/state credentials and is not
