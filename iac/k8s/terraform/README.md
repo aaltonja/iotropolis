@@ -22,6 +22,19 @@ The S3 backend uses Terraform's native lockfile (`use_lockfile = true`) to seria
 
 ## Automated deployment
 
+For Renovate provider updates, review release/migration notes, the provider
+constraint and generated lockfile together, then obtain a private real plan
+before merging. PR `validate` does not use cluster/state credentials and is not
+a production plan. Unexpected deletes/replacements must be investigated before
+merge, since this root applies automatically afterwards. Lock provider packages
+for `darwin_arm64`, `linux_arm64` and `linux_amd64`; do not hand-edit hashes or
+disable state locks. State/plan files can contain secrets and must stay private.
+The [provider update checklist](../../backups/terraform/README.md#provider-update-checklist)
+describes the review/state-recovery precautions; its manual apply commands apply
+only to the separate backup root. Do not run a manual Kubernetes apply alongside
+the runner. Kubernetes deployment checks must also cover workload readiness,
+unchanged PVC identities and ingress reachability.
+
 ### MetalLB L2-only backend
 
 The load-balancer module uses `IPAddressPool` and `L2Advertisement`, not BGP.
