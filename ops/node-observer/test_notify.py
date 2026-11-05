@@ -13,6 +13,17 @@ import notify
 
 
 class NotificationTests(unittest.TestCase):
+    def test_restore_status_has_explicit_scope_and_no_observer_state(self):
+        for result, status in (("success", "completed"), ("failure", "failed")):
+            with patch.dict(os.environ, {}, clear=True), patch("sys.argv", [
+                "notify.py", "--stage", "restore", "--result", result,
+                "--credentials", "/private/credentials",
+            ]), patch.object(notify, "send") as sender:
+                notify.main()
+            text = sender.call_args.args[1]
+            self.assertIn(f"Isolated S3 restore test: {status}", text)
+            self.assertIn("no application startup or full node rebuild", text)
+
     def test_backup_status_is_fixed_and_requires_no_observer_state(self):
         for result, status in (("success", "completed"), ("failure", "failed")):
             with patch.dict(os.environ, {}, clear=True), patch("sys.argv", [

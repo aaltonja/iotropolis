@@ -209,18 +209,6 @@ Do not use these imports for a fresh installation.
 
 ```hcl
 import {
-  to = module.homeassistant.kubernetes_secret_v1.hass_backup_secrets
-  id = "hass/hass-backup-secrets"
-}
-import {
-  to = module.zigbee2mqtt.kubernetes_secret_v1.z2m_backup_secrets
-  id = "z2m/z2m-backup-secrets"
-}
-import {
-  to = module.nextcloud.kubernetes_secret_v1.nextcloud_backup_secrets
-  id = "nextcloud/nextcloud-backup-secrets"
-}
-import {
   to = module.mqtt.kubernetes_persistent_volume_v1.mosquitto_data
   id = "mosquitto-data"
 }
@@ -268,10 +256,6 @@ All secrets and environment-specific values go in `env.tfvars` (not committed to
 | `grafana_admin_password` | Grafana `admin` user password |
 | `telegram_bot_token` | Telegram bot token for alert notifications (see below) |
 | `telegram_chat_id` | Telegram chat ID to send alerts to (see below) |
-| `s3_backup_bucket_access_key` | AWS access key for S3 backups |
-| `s3_backup_bucket_secret_key` | AWS secret key for S3 backups |
-| `s3_backup_bucket_base_path` | S3 path prefix for backups |
-| `backup_image_tag` | Docker image tag for the backup cron job |
 | `zigbee_permit_join` | Allow new Zigbee devices to join (`true`/`false`) |
 | `z2m_mqtt_password` | MQTT password for Zigbee2MQTT |
 | `z2m_gui_auth_token` | Auth token for Zigbee2MQTT web UI |
@@ -535,8 +519,8 @@ Repository changes alone do not remediate the running cluster.
 The application uses a dedicated `nextcloud-app` service account without API
 permissions and with automatic service-account token mounting disabled. The
 chart's `rbac.enabled` selects this Terraform-managed account; it does not grant
-the application Kubernetes API access. Backup jobs keep their separate
-`nextcloud-backup` account and namespace-scoped permissions. Cluster authorization
+the application Kubernetes API access. The legacy `nextcloud-backup` account
+and namespace-scoped permissions are retired. Cluster authorization
 must also enforce RBAC, configured by the MicroK8s Ansible addon list; removing a
 token alone does not fix a cluster using `AlwaysAllow`.
 
@@ -551,44 +535,30 @@ At that update, Z2M's public probe failed after its Cloudflare Tunnel route was
 removed. Public probing was subsequently restored; its mTLS probe configuration
 and Cloudflare enforcement status are documented above.
 
-The backup image now uses Alpine **3.24**. Set the gitignored `backup_image_tag`
-to the published ARM64 build tag (`sha-ce76ece` for this update) and review a
-Terraform plan before applying it. Changing the Dockerfile alone does not update
-CronJobs. The image retains kubectl **1.36.1**, compatible with the **1.35** API
-server; do not upgrade kubectl beyond the supported one-minor version skew.
-The image's PostgreSQL client is **18.6**; this does not upgrade the PostgreSQL
-server. A one-off test verified API access, database export/archive parsing and
-S3 listing, not a full database restore or an S3 upload. Existing suspended
-backup schedules remain suspended.
+The former Alpine backup image and its build/scan workflows were retired after
+Restic production recovery acceptance on 2026-11-05. Its kubectl dependency is no
+longer part of the backup mechanism.
 
-## Backup recovery readiness and migration (2026-11-04)
+## Backup recovery acceptance and legacy retirement (2026-11-05)
 
-The current tar/SQL jobs are a temporary legacy mechanism, not the planned
-encrypted incremental backup system. Export/compression failures now fail the
-job before upload (`bash` with `pipefail`); temporary exports use private
-directories and are removed on exit. Jobs **no longer delete any S3 objects**:
-Nextcloud's data and database jobs share a prefix, so the former "delete all
-other objects" cleanup could remove the other job's recovery copy.
-Existing objects are not migrated or removed by this change.
+The legacy tar/SQL mechanism is replaced by the
+[application-consistent Restic service](../../../ops/backups/README.md).
+Full S3 recovery passed on 2026-11-04 at 23:44 Europe/Helsinki: 48,090 files,
+two SQLite checks, and 127 PostgreSQL public tables imported in isolation.
+This does not prove application startup or full node rebuild.
 
-The database schedule remains enabled. Nextcloud file, Home Assistant and
-Zigbee2MQTT schedules remain suspended. Do not enable them yet:
+Retirement removes exactly four CronJobs, four script ConfigMaps, three AWS
+Secrets and Nextcloud's dedicated backup ServiceAccount/Role/RoleBinding.
+Application Helm releases, PVCs and databases must not change in the plan.
+The old scripts, image, build workflow and image-only scan/Renovate configuration
+are removed too. Remove `s3_backup_bucket_base_path`, `s3_backup_bucket_access_key`,
+`s3_backup_bucket_secret_key` and `backup_image_tag` from private `env.tfvars`
+copies. Old S3 recovery objects are left to their existing 30-day expiration.
+Revoke the old AWS key only after confirming its identity is backup-only;
+never revoke the Terraform backend or new Restic credentials.
 
-- Nextcloud's last file backup success was 2026-03-18; the database job last
-  succeeded on 2026-11-04. Listing S3 found only one approximately 4 MB database
-  object under the Nextcloud prefix; a successful job is not a tested restore.
-- The legacy Nextcloud file export covers `data`, not the complete application
-  configuration. Files and database must be backed up as a consistent set.
-- HA/Zigbee jobs use the default service account without `pods/exec` permission.
-  HA also targets `hass-0` via its current release name; verify live pod names
-  before running jobs.
-- Local HA/Grafana rollback archives pass gzip integrity checks, but reside on
-  the workload disk and have not undergone a full restore test.
-- Retention is temporarily disabled in the legacy scripts, not unlimited
-  retention as a final policy. The existing bucket expires objects after 30
-  days, so the roughly 4 MB daily database export should settle at roughly
-  0.12 GB (about USD 0.003/month Standard storage at the price below). Do not use
-  daily full 50–100 GB tar uploads as the final design.
+Older states still using unversioned backup secrets need separate retirement
+review; do not import those obsolete secrets using the volume migration example.
 
 The agreed target is **client-side encrypted Restic backups to AWS S3 Standard**
 with **7 daily, 4 weekly and 3 monthly** recovery points. Unchanged file chunks
@@ -598,9 +568,8 @@ encrypted Ansible vault. Losing it makes the backups unrecoverable.
 The [separate storage foundation](../../backups/terraform/README.md) is now
 provisioned and tested with synthetic data. The user confirmed off-node password
 storage and approved [application-consistent production backup and isolated
-recovery testing](../../../ops/backups/README.md). The service is being accepted
-with a first manual full backup; the daily timer and retention remain gated
-until that recovery check passes.
+recovery testing](../../../ops/backups/README.md). Daily 00:30 Europe/Helsinki
+backups and 7/4/3 retention are enabled after that acceptance check.
 
 Bucket settings were verified read-only using the local `iotropolis` AWS
 profile: **eu-north-1**, all four public-access blocks enabled, default SSE-S3

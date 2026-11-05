@@ -63,8 +63,9 @@ uncoordinated manual applies are not interlocked. Use the same `flock` path for
 manual Terraform applies. Do not change backup code or restart services while
 a production backup is active.
 
-The first run is manual; the timer remains disabled until backup and isolated
-recovery have been checked:
+On a new installation, keep the timer disabled until a manual backup and isolated
+recovery have been checked. The current Pi passed that acceptance check and
+has daily scheduling enabled:
 
 ```bash
 ssh rpi5 'sudo systemctl start --no-block iotropolis-backup.service'
@@ -108,7 +109,17 @@ on Sunday UTC, repacking at most 1 GiB per run to limit network/storage churn.
 Expired snapshots can therefore leave billed chunks until weekly pruning
 reclaims them. Retention excludes bootstrap and failed/pending snapshots;
 investigate pending snapshots and remove them only after a healthy replacement
-is verified. No legacy S3 objects or CronJob schedules are changed here.
+is verified. The legacy CronJobs, script ConfigMaps, dedicated backup RBAC and
+Kubernetes AWS Secrets have been retired through Terraform, along with their
+image build, image scan and Renovate rule. Old S3 objects are not bulk-deleted:
+the legacy bucket's existing 30-day expiration remains in effect.
+
+The full production restore completed on **2026-11-04 at 23:44 Europe/Helsinki**:
+**48,090** file hashes, **two** SQLite checks, and an isolated PostgreSQL import
+with **127** public tables passed. Temporary restore data and its namespace were
+removed. Acceptance receipts are retained; completed verbose transfer/test logs
+may be removed while both services are inactive. Staging and Restic cache are
+working data for incremental backups, not temporary restore leftovers.
 
 ## Isolated full recovery test
 
@@ -135,6 +146,9 @@ It is a manual acceptance check, not a daily full download. A successful result
 is recorded in `/var/lib/iotropolis-backup/last-restore-check.json`. Inspect
 private `restore-files.log` / `restore-database.log` and the test service journal
 on failure; they must never be published.
+Restore success/failure now sends a separate fixed-format Telegram notification
+with the test's limitations; no file names, database data or log details are sent.
+The restore service uses a 1.5 GiB soft memory limit and a 2 GiB hard limit.
 
 Run tests without cloud or cluster credentials:
 
