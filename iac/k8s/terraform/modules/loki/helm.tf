@@ -130,13 +130,7 @@ resource "helm_release" "loki" {
 
     # Disable extras not needed for home use
     gateway = { enabled = false }
-    minio   = { enabled = false }
     test    = { enabled = false }
-
-    selfMonitoring = {
-      enabled      = false
-      grafanaAgent = { installOperator = false }
-    }
 
     lokiCanary = { enabled = false }
 
