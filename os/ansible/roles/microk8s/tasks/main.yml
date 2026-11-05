@@ -1,10 +1,17 @@
 ---
-- name: Refresh MicroK8s snap channel (handles channel switches on already-installed snaps)
-  command: snap refresh microk8s --channel={{ microk8s_channel }}
-  register: snap_refresh
-  changed_when: "'microk8s' in snap_refresh.stdout"
-  failed_when: snap_refresh.rc != 0 and 'has no updates available' not in snap_refresh.stderr
-  become: true
+- name: Inspect installed MicroK8s channel
+  ansible.builtin.command: snap list microk8s
+  register: microk8s_installed
+  changed_when: false
+  failed_when: microk8s_installed.rc != 0 and 'no matching snaps installed' not in microk8s_installed.stderr
+  check_mode: false
+
+- name: Refuse implicit channel switches during provisioning
+  ansible.builtin.assert:
+    that:
+      - microk8s_installed.stdout_lines[1].split()[3] == microk8s_channel
+    fail_msg: Use upgrade-microk8s.yml with explicit maintenance approval to switch an installed channel.
+  when: microk8s_installed.rc == 0
 
 - name: Install MicroK8s via snap
   community.general.snap:

@@ -95,6 +95,9 @@
         home: /var/lib/github-runner
         shell: /usr/sbin/nologin
 
+    - name: Configure shared deployment and backup lock
+      ansible.builtin.import_tasks: "{{ playbook_dir }}/tasks/maintenance_lock.yml"
+
     - name: Create private runner directories
       ansible.builtin.file:
         path: "{{ item }}"

@@ -1,0 +1,123 @@
+name: Independent backup freshness
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  issues: write
+
+concurrency:
+  group: backup-freshness
+  cancel-in-progress: false
+
+jobs:
+  freshness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      AWS_DEFAULT_REGION: eu-north-1
+      AWS_EC2_METADATA_DISABLED: 'true'
+      BACKUP_BUCKET: ${{ vars.BACKUP_FRESHNESS_BUCKET }}
+      BACKUP_ROLE: ${{ vars.BACKUP_FRESHNESS_ROLE }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Assume heartbeat-only AWS role with GitHub OIDC
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, subprocess
+          from urllib.request import Request, urlopen
+          request = Request(os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&audience=sts.amazonaws.com",
+                            headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
+          with urlopen(request, timeout=30) as response:
+              token = json.load(response)["value"]
+          result = subprocess.check_output([
+              "aws", "sts", "assume-role-with-web-identity",
+              "--role-arn", os.environ["BACKUP_ROLE"], "--role-session-name", "backup-freshness",
+              "--web-identity-token", token, "--duration-seconds", "900", "--output", "json",
+          ])
+          credentials = json.loads(result)["Credentials"]
+          with open(os.environ["GITHUB_ENV"], "a") as output:
+              for key, field in [("AWS_ACCESS_KEY_ID", "AccessKeyId"),
+                                 ("AWS_SECRET_ACCESS_KEY", "SecretAccessKey"),
+                                 ("AWS_SESSION_TOKEN", "SessionToken")]:
+                  print("::add-mask::" + credentials[field])
+                  output.write(key + "=" + credentials[field] + "\n")
+          PY
+
+      - name: Check last successful backup (36 hour limit)
+        run: python3 ops/backups/freshness.py check
+
+      - name: Open one incident and alert only on first failure
+        if: failure()
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.BACKUP_ALERT_TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT: ${{ secrets.BACKUP_ALERT_TELEGRAM_CHAT }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, pathlib, subprocess, sys, tempfile
+          title = "Backup freshness: action required"
+          issues = json.loads(subprocess.check_output([
+              "gh", "issue", "list", "--state", "open", "--search", title + " in:title",
+              "--json", "number,title,author", "--limit", "100",
+          ]))
+          existing = next((i for i in issues if i["title"] == title and i["author"]["login"] in
+                           ("github-actions[bot]", "app/github-actions")), None)
+          marker = "Backup freshness Telegram alert delivered."
+          if existing:
+              incident = json.loads(subprocess.check_output([
+                  "gh", "issue", "view", str(existing["number"]), "--json", "url,comments",
+              ]))
+              if any(c["body"] == marker and c["author"]["login"] in
+                     ("github-actions[bot]", "app/github-actions") for c in incident["comments"]):
+                  print("Incident already alerted; suppressing duplicate Telegram message")
+                  sys.exit(0)
+              url = incident["url"]
+          else:
+              url = subprocess.check_output([
+                  "gh", "issue", "create", "--title", title, "--body",
+                  "The independent 36-hour backup heartbeat check failed (stale/missing heartbeat or monitoring error). "
+                  "Inspect the Actions run and Pi; a powered-off node cannot report its own failure.\n\n"
+                  + os.environ["GITHUB_SERVER_URL"] + "/" + os.environ["GITHUB_REPOSITORY"]
+                  + "/actions/runs/" + os.environ["GITHUB_RUN_ID"],
+              ], text=True).strip()
+          sys.path.insert(0, "ops/node-observer")
+          from notify import send
+          with tempfile.TemporaryDirectory() as tmp:
+              root = pathlib.Path(tmp)
+              for name, value in [("telegram-token", os.environ["TELEGRAM_TOKEN"]),
+                                  ("telegram-chat-id", os.environ["TELEGRAM_CHAT"])]:
+                  path = root / name
+                  path.write_text(value)
+                  path.chmod(0o600)
+              send(root, "Backup freshness check failed: last success may be over 36 hours old, "
+                   "or the independent check could not run.\n" + url)
+          subprocess.run(["gh", "issue", "comment", url, "--body", marker], check=True)
+          PY
+
+      - name: Close incident silently after recovery
+        if: success()
+        run: |
+          python3 - <<'PY'
+          import json, subprocess
+          title = "Backup freshness: action required"
+          issues = json.loads(subprocess.check_output([
+              "gh", "issue", "list", "--state", "open", "--search", title + " in:title",
+              "--json", "number,title,author", "--limit", "100",
+          ]))
+          for issue in issues:
+              if issue["title"] == title and issue["author"]["login"] in ("github-actions[bot]", "app/github-actions"):
+                  subprocess.run(["gh", "issue", "close", str(issue["number"]), "--comment",
+                                  "Independent backup heartbeat is healthy again."], check=True)
+          PY

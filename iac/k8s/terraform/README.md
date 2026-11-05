@@ -157,6 +157,13 @@ applied source commit. Failed commands explicitly fail the Actions job without
 publishing their potentially sensitive output. These logs are not uploaded
 as artifacts; periodically remove old deployment log directories on the Pi
 after investigation, since they are retained until manually removed.
+Before these steps, the workflow waits up to 20 minutes for the shared
+`/var/lib/iotropolis-maintenance/operation.lock`, provisioned by either the
+runner or backup Ansible role. Application-consistent backup staging holds
+the same lock; the subsequent S3 upload does not. Missing lock permissions or
+a timeout fail the deployment explicitly. Manual applies must use the same
+`flock` path to participate; Terraform's S3 state lock alone does not coordinate
+with backup pauses.
 An `always()` step sends a fixed-format Telegram success/failure/cancellation
 notification with the Actions run link using the root-owned notifier installed
 by the `github_runner` Ansible role. It reuses the existing encrypted vault
@@ -201,18 +208,6 @@ match the production deployment; adjust namespaces and names for other clusters.
 Do not use these imports for a fresh installation.
 
 ```hcl
-import {
-  to = module.homeassistant.kubernetes_secret_v1.hass_backup_secrets
-  id = "hass/hass-backup-secrets"
-}
-import {
-  to = module.zigbee2mqtt.kubernetes_secret_v1.z2m_backup_secrets
-  id = "z2m/z2m-backup-secrets"
-}
-import {
-  to = module.nextcloud.kubernetes_secret_v1.nextcloud_backup_secrets
-  id = "nextcloud/nextcloud-backup-secrets"
-}
 import {
   to = module.mqtt.kubernetes_persistent_volume_v1.mosquitto_data
   id = "mosquitto-data"
@@ -261,10 +256,6 @@ All secrets and environment-specific values go in `env.tfvars` (not committed to
 | `grafana_admin_password` | Grafana `admin` user password |
 | `telegram_bot_token` | Telegram bot token for alert notifications (see below) |
 | `telegram_chat_id` | Telegram chat ID to send alerts to (see below) |
-| `s3_backup_bucket_access_key` | AWS access key for S3 backups |
-| `s3_backup_bucket_secret_key` | AWS secret key for S3 backups |
-| `s3_backup_bucket_base_path` | S3 path prefix for backups |
-| `backup_image_tag` | Docker image tag for the backup cron job |
 | `zigbee_permit_join` | Allow new Zigbee devices to join (`true`/`false`) |
 | `z2m_mqtt_password` | MQTT password for Zigbee2MQTT |
 | `z2m_gui_auth_token` | Auth token for Zigbee2MQTT web UI |
@@ -528,8 +519,8 @@ Repository changes alone do not remediate the running cluster.
 The application uses a dedicated `nextcloud-app` service account without API
 permissions and with automatic service-account token mounting disabled. The
 chart's `rbac.enabled` selects this Terraform-managed account; it does not grant
-the application Kubernetes API access. Backup jobs keep their separate
-`nextcloud-backup` account and namespace-scoped permissions. Cluster authorization
+the application Kubernetes API access. The legacy `nextcloud-backup` account
+and namespace-scoped permissions are retired. Cluster authorization
 must also enforce RBAC, configured by the MicroK8s Ansible addon list; removing a
 token alone does not fix a cluster using `AlwaysAllow`.
 
@@ -544,15 +535,100 @@ At that update, Z2M's public probe failed after its Cloudflare Tunnel route was
 removed. Public probing was subsequently restored; its mTLS probe configuration
 and Cloudflare enforcement status are documented above.
 
-The backup image now uses Alpine **3.24**. Set the gitignored `backup_image_tag`
-to the published ARM64 build tag (`sha-ce76ece` for this update) and review a
-Terraform plan before applying it. Changing the Dockerfile alone does not update
-CronJobs. The image retains kubectl **1.36.1**, compatible with the **1.35** API
-server; do not upgrade kubectl beyond the supported one-minor version skew.
-The image's PostgreSQL client is **18.6**; this does not upgrade the PostgreSQL
-server. A one-off test verified API access, database export/archive parsing and
-S3 listing, not a full database restore or an S3 upload. Existing suspended
-backup schedules remain suspended.
+The former Alpine backup image and its build/scan workflows were retired after
+Restic production recovery acceptance on 2026-11-05. Its kubectl dependency is no
+longer part of the backup mechanism.
+
+## Backup recovery acceptance and legacy retirement (2026-11-05)
+
+The node was upgraded from MicroK8s **1.35.6** to **1.36.2**, tracking
+**1.36/stable**, on 2026-11-05 using the
+[explicit Ansible maintenance playbook](../../../os/ansible/upgrade-microk8s.yml).
+A fresh native datastore archive and args/certificates/credentials were encrypted
+in S3 and byte-verified before the refresh. Post-upgrade node, pods and controllers
+were ready and all PV/PVC identities and specifications were unchanged.
+This changes Kubernetes, not application chart/image versions. Minor upgrades
+are explicitly approved operations; they are not scheduled or performed by
+Terraform deployment.
+
+The legacy tar/SQL mechanism is replaced by the
+[application-consistent Restic service](../../../ops/backups/README.md).
+Full S3 recovery passed on 2026-11-04 at 23:44 Europe/Helsinki: 48,090 files,
+two SQLite checks, and 127 PostgreSQL public tables imported in isolation.
+This does not prove application startup or full node rebuild.
+
+Retirement removes exactly four CronJobs, four script ConfigMaps, three AWS
+Secrets and Nextcloud's dedicated backup ServiceAccount/Role/RoleBinding.
+Application Helm releases, PVCs and databases must not change in the plan.
+The old scripts, image, build workflow and image-only scan/Renovate configuration
+are removed too. Remove `s3_backup_bucket_base_path`, `s3_backup_bucket_access_key`,
+`s3_backup_bucket_secret_key` and `backup_image_tag` from private `env.tfvars`
+copies. Old S3 recovery objects are left to their existing 30-day expiration.
+Revoke the old AWS key only after confirming its identity is backup-only;
+never revoke the Terraform backend or new Restic credentials.
+
+Older states still using unversioned backup secrets need separate retirement
+review; do not import those obsolete secrets using the volume migration example.
+
+The agreed target is **client-side encrypted Restic backups to AWS S3 Standard**
+with **7 daily, 4 weekly and 3 monthly** recovery points. Unchanged file chunks
+are shared between snapshots; those counts are not full independent copies.
+The repository password must be stored outside the Pi as well as in the
+encrypted Ansible vault. Losing it makes the backups unrecoverable.
+The [separate storage foundation](../../backups/terraform/README.md) is now
+provisioned and tested with synthetic data. The user confirmed off-node password
+storage and approved [application-consistent production backup and isolated
+recovery testing](../../../ops/backups/README.md). Daily 00:30 Europe/Helsinki
+backups and 7/4/3 retention are enabled after that acceptance check.
+
+Bucket settings were verified read-only using the local `iotropolis` AWS
+profile: **eu-north-1**, all four public-access blocks enabled, default SSE-S3
+encryption, versioning not enabled, and an enabled **30-day expiration rule
+covering every object**. The Kubernetes backup identity cannot inspect these
+settings. Do not initialize Restic in this bucket: its lifecycle would delete
+chunks still referenced by retained snapshots. Prefer a separate private
+backup bucket with no age-based expiration or offline archive transitions;
+leave the legacy bucket policy unchanged. The new dedicated bucket has been
+created with these protections; its only lifecycle rule aborts incomplete
+multipart uploads after seven days.
+
+Restic needs old chunks available for normal maintenance as well as recovery.
+S3 Standard is selected to avoid retrieval
+charges and minimum-storage-duration penalties during pruning; do not
+silently replace it with Glacier or Intelligent-Tiering's optional archive
+tiers. Bucket versioning can retain deleted chunks and add costs; assess its
+noncurrent-version retention separately without weakening unrelated data.
+
+### Cost envelope
+
+The [AWS S3 Stockholm price list](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/eu-north-1/index.json),
+checked 2026-11-04, lists Standard at USD **0.023/GB-month**, PUT/LIST at
+**0.005/1,000 requests**, and GET at **0.0004/1,000 requests**.
+
+| Stored unique data, including retained changes | Standard storage/month |
+|---|---:|
+| 50 GB | USD 1.15 |
+| 100 GB | USD 2.30 |
+
+These are storage-only estimates, not a budget cap or EUR prices: extra
+applications, retained changed/deleted chunks, repository overhead, requests,
+taxes and applicable internet egress add to the total. Upload bandwidth into
+S3 is not charged by S3. Already-compressed photos generally do not shrink
+much. Confirm the actual bucket region and measure the first encrypted backup
+and subsequent changes before forecasting the steady-state bill. A full
+recovery may incur internet transfer charges; AWS free transfer allowances
+are shared with the account's other usage, not reserved for these backups.
+
+Required order: legacy failure-handling fix; bucket/key preparation; encrypted
+incremental backups with bounded retention; isolated file and database restore
+tests; cluster datastore backup; only then a separately approved MicroK8s
+upgrade. A datastore backup does not include hostpath PVC contents.
+
+Run the credential-free failure-path tests with:
+
+```bash
+python3 -m unittest discover -s iac/k8s/terraform/jobs -p 'test_*.py'
+```
 
 ## Grafana and Home Assistant updates (2026-10-22)
 

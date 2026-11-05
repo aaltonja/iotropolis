@@ -81,21 +81,6 @@ variable "grafana_admin_password" {
   sensitive   = true
 }
 
-variable "s3_backup_bucket_base_path" {
-  description = "Base path for the S3 backup bucket"
-  type        = string
-}
-
-variable "s3_backup_bucket_access_key" {
-  description = "Access key for the S3 backup bucket"
-  type        = string
-}
-
-variable "s3_backup_bucket_secret_key" {
-  description = "Secret key for the S3 backup bucket"
-  type        = string
-}
-
 variable "cloudflare_dns_api_token" {
   description = "API token for Cloudflare DNS"
   type        = string
@@ -110,12 +95,6 @@ variable "acme_email" {
 variable "root_domain" {
   description = "Root domain for the DNS records"
   type        = string
-}
-
-variable "backup_image_tag" {
-  description = "Tag of the backup image"
-  type        = string
-  default     = "sha-b1454c8"
 }
 
 variable "z2m_gui_auth_token" {

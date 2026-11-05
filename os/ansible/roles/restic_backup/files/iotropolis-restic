@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+
+RESTIC_REPOSITORY=$(cat /etc/iotropolis-backup/repository)
+AWS_ACCESS_KEY_ID=$(cat /etc/iotropolis-backup/access-key-id)
+AWS_SECRET_ACCESS_KEY=$(cat /etc/iotropolis-backup/secret-access-key)
+export RESTIC_REPOSITORY AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+export RESTIC_PASSWORD_FILE=/etc/iotropolis-backup/password
+export RESTIC_CACHE_DIR=/var/cache/iotropolis-backup
+export AWS_DEFAULT_REGION=eu-north-1
+
+upload_limit=$(cat /etc/iotropolis-backup/upload-limit-kib)
+if [[ ! "$upload_limit" =~ ^[1-9][0-9]*$ ]]; then
+    echo "Invalid Restic upload limit; refusing unbounded transfer." >&2
+    exit 1
+fi
+
+exec /usr/bin/restic --limit-upload "$upload_limit" -o s3.storage-class=STANDARD "$@"
