@@ -16,7 +16,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6.1.0
+        uses: actions/checkout@v7.0.1
       - name: Test backup scripts without cloud or cluster credentials
         run: |
           python3 -m unittest discover -s ops/backups -p 'test_*.py'
@@ -30,7 +30,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6.1.0
+        uses: actions/checkout@v7.0.1
 
       - name: Run Trivy filesystem scan
         id: trivy-fs
