@@ -52,4 +52,19 @@ run "private_nonexpiring_repository" {
     condition     = jsondecode(aws_s3_bucket_policy.restic.policy).Statement[0].Condition.Bool["aws:SecureTransport"] == "false"
     error_message = "The bucket policy must reject unencrypted HTTP."
   }
+
+  assert {
+    condition = (
+      jsondecode(aws_iam_role_policy.freshness.policy).Statement[0].Action == ["s3:GetObject"] &&
+      jsondecode(aws_iam_role_policy.freshness.policy).Statement[0].Resource == "${aws_s3_bucket.restic.arn}/monitoring/backup-success"
+    )
+    error_message = "External monitor must only read the single heartbeat, never repository data."
+  }
+
+  assert {
+    condition = (
+      jsondecode(aws_iam_role.freshness.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:aaltonja/iotropolis:ref:refs/heads/main"
+    )
+    error_message = "OIDC trust must be restricted to this repository's main branch."
+  }
 }

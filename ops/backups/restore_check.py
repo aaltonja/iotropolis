@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 import hashlib
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,18 @@ from urllib.parse import quote
 import uuid
 
 from backup import STATE, STAGING, RESTIC, atomic_json, interrupted, kube, locked
+
+
+def pin_acceptance(snapshot):
+    subprocess.run([RESTIC, "tag", "--add", "recovery-accepted", snapshot["id"]], check=True)
+    pinned = json.loads(subprocess.check_output([
+        RESTIC, "snapshots", "--json", "--tag", "production,recovery-accepted",
+        "--host", "ubuntu-pi5", "--path", str(STAGING),
+    ]))
+    matches = [s for s in pinned if s["time"] == snapshot["time"]]
+    if len(matches) != 1:
+        raise RuntimeError("Cannot identify the pinned recovery snapshot after tag rewrite")
+    return matches[0]["id"]
 
 
 def digest(path):
@@ -133,9 +146,11 @@ def main():
                             raise RuntimeError("Restored SQLite integrity check failed")
                     sqlite_checks += 1
             tables = check_database(restored / "nextcloud-db.dump", STATE / "restore-database.log")
+            snapshot = pin_acceptance(snapshots[0])
             atomic_json(STATE / "last-restore-check.json", {
                 "snapshot": snapshot, "verified_files": count, "sqlite_checks": sqlite_checks,
                 "postgresql_tables": tables, "full_file_tree": True,
+                "completed_utc": datetime.now(timezone.utc).isoformat(),
                 "scope": "Full staged application files and database import; no application startup or full node rebuild",
             })
             print(f"Isolated S3 restore passed: {count} files, {sqlite_checks} SQLite checks, "

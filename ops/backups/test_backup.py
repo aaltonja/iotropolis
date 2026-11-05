@@ -122,6 +122,32 @@ class BackupTests(unittest.TestCase):
             with self.assertRaises(subprocess.CalledProcessError):
                 backup.sync(Path("/source"), Path("/destination"))
 
+    def test_retention_keeps_accepted_recovery_and_publishes_only_after_success(self):
+        def command(args, **kwargs):
+            if args[1] == "backup":
+                kwargs["stdout"].write(json.dumps({"message_type": "summary", "snapshot_id": "test"}) + "\n")
+
+        with patch.object(backup, "recover"), patch.object(backup, "prepare"), \
+             patch.object(backup.subprocess, "run", side_effect=command) as run:
+            backup.run(retention=True)
+            calls = [c.args[0] for c in run.call_args_list]
+            forget = next(c for c in calls if c[1] == "forget")
+            self.assertEqual(forget[forget.index("--keep-tag") + 1], "recovery-accepted")
+            self.assertEqual(calls[-1][-1], "publish")
+
+    def test_failed_heartbeat_does_not_record_success(self):
+        def command(args, **kwargs):
+            if args[1] == "backup":
+                kwargs["stdout"].write(json.dumps({"message_type": "summary", "snapshot_id": "test"}) + "\n")
+            if args[-1] == "publish":
+                raise subprocess.CalledProcessError(1, args)
+
+        with patch.object(backup, "recover"), patch.object(backup, "prepare"), \
+             patch.object(backup.subprocess, "run", side_effect=command):
+            with self.assertRaises(subprocess.CalledProcessError):
+                backup.run(retention=False)
+        self.assertFalse((backup.STATE / "last-success.json").exists())
+
     def test_invalid_source_never_becomes_delete_target(self):
         pvc = {"status": {"phase": "Bound"}, "spec": {"volumeName": "test"}}
         pv = {"spec": {"hostPath": {"path": str(self.root)}}}

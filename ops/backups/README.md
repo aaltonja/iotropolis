@@ -99,6 +99,38 @@ If a workload remains paused, inspect the journal and run
 journal to suppress a recovery error. Both backup and recovery failures trigger
 fixed-format Telegram status using the existing vault-managed bot; no filenames,
 file contents or exception text are sent. Delivery failure is explicit.
+Routine successful backups are silent; manual full restore tests still report
+their success/failure, since they are infrequent acceptance operations.
+
+## Independent freshness alert
+
+The [GitHub-hosted workflow](../../.github/workflows/backup-freshness.yml) checks
+every six hours, at minute 17, and can be dispatched manually. It does not depend
+on the Pi, its tunnel, or its monitoring pods being online. After a successful
+upload, repository check and retention, the Pi overwrites one private, nonsecret
+S3 heartbeat (`monitoring/backup-success`). Publication failure fails the backup;
+local success is recorded only after the heartbeat publication succeeds.
+
+The checker uses S3's `LastModified`, not the Pi clock or an untrusted future
+timestamp, and fails if it is more than **36 hours** old, missing, or unreadable.
+It opens one GitHub incident and sends Telegram on the first failure; repeated
+checks do not resend while the delivered incident remains open. A delivery
+failure is retried on the next failed check. Recovery closes the incident
+without a Telegram success message. GitHub's own workflow notifications depend
+on account settings. Scheduled GitHub jobs may be delayed; detection is normally
+36-42 hours after the last success, not an exact 36-hour deadline.
+
+AWS access uses GitHub OIDC, restricted to this repository's `main` branch.
+The role can only read that single heartbeat, not list/read Restic data or
+write/delete anything. Any trusted main-branch workflow with OIDC permission
+can assume this read-only role. Configure repository variables
+`BACKUP_FRESHNESS_ROLE` / `BACKUP_FRESHNESS_BUCKET` from the storage Terraform
+outputs, and secrets `BACKUP_ALERT_TELEGRAM_TOKEN` / `BACKUP_ALERT_TELEGRAM_CHAT`
+from the existing vault bot credentials. No AWS long-lived key goes to GitHub.
+This is not monitoring of GitHub itself: a GitHub outage/disabled schedule,
+AWS outage or Telegram outage can prevent or delay notification. An external
+heartbeat proves the wrapper completed, not full recoverability or immutable
+protection.
 
 After isolated recovery passes, set `restic_backup_schedule_enabled=true` and
 reapply the tagged role. This enables daily **00:30 Europe/Helsinki** runs
@@ -107,8 +139,17 @@ host/path group, tagged `production`. Counts overlap and are not a promise of
 14 separate snapshots on a new repository. Unreferenced data is pruned weekly
 on Sunday UTC, repacking at most 1 GiB per run to limit network/storage churn.
 Expired snapshots can therefore leave billed chunks until weekly pruning
-reclaims them. Retention excludes bootstrap and failed/pending snapshots;
-investigate pending snapshots and remove them only after a healthy replacement
+reclaims them. Retention excludes bootstrap and failed/pending snapshots.
+`--keep-tag recovery-accepted` additionally preserves successfully restored
+snapshots independently of their age. This deliberately keeps the upgrade
+preflight's tested recovery point available. Restic rewrites snapshot IDs when
+tags change, so the restore checker resolves and records the new ID only after
+the pin is confirmed. Pins accumulate only on manual full acceptance tests;
+after a newer test succeeds and its receipt is saved, manually review/remove
+`recovery-accepted` from obsolete snapshots to release that storage. Never unpin
+the snapshot referenced by the current acceptance receipt. Removing a tag also
+rewrites the old ID; ordinary retention can subsequently reclaim that point.
+Investigate pending snapshots and remove them only after a healthy replacement
 is verified. The legacy CronJobs, script ConfigMaps, dedicated backup RBAC and
 Kubernetes AWS Secrets have been retired through Terraform, along with their
 image build, image scan and Renovate rule. Old S3 objects are not bulk-deleted:

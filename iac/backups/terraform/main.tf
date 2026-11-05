@@ -103,6 +103,11 @@ resource "aws_iam_user_policy" "restic" {
         Effect   = "Allow"
         Action   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"]
         Resource = "${aws_s3_bucket.restic.arn}/repository/*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["s3:PutObject"]
+        Resource = "${aws_s3_bucket.restic.arn}/monitoring/backup-success"
       }
     ]
   })
@@ -110,4 +115,41 @@ resource "aws_iam_user_policy" "restic" {
 
 resource "aws_iam_access_key" "restic" {
   user = aws_iam_user.restic.name
+}
+
+data "aws_iam_openid_connect_provider" "github" {
+  url = "https://token.actions.githubusercontent.com"
+}
+
+resource "aws_iam_role" "freshness" {
+  name = "iotropolis-backup-freshness"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Principal = {
+        Federated = data.aws_iam_openid_connect_provider.github.arn
+      }
+      Action = "sts:AssumeRoleWithWebIdentity"
+      Condition = {
+        StringEquals = {
+          "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
+          "token.actions.githubusercontent.com:sub" = "repo:aaltonja/iotropolis:ref:refs/heads/main"
+        }
+      }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "freshness" {
+  name = "heartbeat-only"
+  role = aws_iam_role.freshness.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["s3:GetObject"]
+      Resource = "${aws_s3_bucket.restic.arn}/monitoring/backup-success"
+    }]
+  })
 }

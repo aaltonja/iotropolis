@@ -6,9 +6,19 @@ bucket with its own `backups/terraform.tfstate` key and S3 locking.
 
 The stack provisions a Stockholm S3 bucket, a TLS-only bucket policy, blocked
 public access, disabled ACLs, SSE-S3 encryption, and one IAM user's access key.
-That user can list the bucket but can read/write/delete objects only under
-`repository/`. The AWS `iotropolis` profile provisions infrastructure; it is
+That user can list the bucket, read/write/delete objects under `repository/`,
+and overwrite one minimal `monitoring/backup-success` heartbeat (no payload data).
+The AWS `iotropolis` profile provisions infrastructure; it is
 not installed as the backup identity.
+
+An existing GitHub OIDC provider (`token.actions.githubusercontent.com`, audience
+`sts.amazonaws.com`) is required. This stack adds a main-branch-only role for the
+[independent freshness check](../../../ops/backups/README.md#independent-freshness-alert)
+with `s3:GetObject` on the single heartbeat only. It cannot access the encrypted
+repository or update its timestamp. Outputs `freshness_role_arn` and `bucket_name`
+populate GitHub variables `BACKUP_FRESHNESS_ROLE` and `BACKUP_FRESHNESS_BUCKET`.
+Telegram repository secrets reuse the existing vault bot credentials; never
+print them. No AWS secret is copied to GitHub.
 
 There are **no object expiration or storage-class transition rules**. Only
 incomplete multipart uploads expire after seven days. Restic performs

@@ -10,7 +10,6 @@ Type=oneshot
 UMask=0077
 ExecStart=/usr/bin/python3 /opt/iotropolis-backup/backup.py run{% if restic_backup_schedule_enabled | bool %} --retention{% endif %}
 
-ExecStartPost=/usr/bin/python3 /opt/iotropolis-backup/notify.py --stage backup --result success --credentials /etc/iotropolis-backup/telegram
 ExecStopPost=/usr/bin/python3 /opt/iotropolis-backup/backup.py recover
 TimeoutStartSec=24h
 TimeoutStopSec=15min
