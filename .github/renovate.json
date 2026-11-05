@@ -4,7 +4,38 @@
   "timezone": "Europe/Helsinki",
   "schedule": ["before 6am on Monday"],
   "labels": ["dependencies"],
+  "hostRules": [
+    {
+      "matchHost": "https://api.snapcraft.io/",
+      "headers": {
+        "X-Ubuntu-Series": "16",
+        "X-Ubuntu-Architecture": "arm64"
+      }
+    }
+  ],
+  "customDatasources": {
+    "microk8s-stable": {
+      "defaultRegistryUrlTemplate": "https://api.snapcraft.io/api/v1/snaps/details/microk8s?channel=stable",
+      "format": "json",
+      "transformTemplates": [
+        "{\"releases\": ($.channel = 'stable' and $.confinement = 'classic' and 'arm64' in $.architecture and $exists($match($.version, /^v?[0-9]+\\.[0-9]+\\.[0-9]+$/))) ? [{\"version\": $replace($.version, /^v?([0-9]+\\.[0-9]+)\\.[0-9]+$/, '$1')}] : [], \"homepage\": \"https://canonical.com/microk8s/docs\", \"sourceUrl\": \"https://github.com/canonical/microk8s\"}"
+      ]
+    }
+  },
   "customManagers": [
+    {
+      "description": "MicroK8s classic ARM64 stable minor/major track (explicit maintenance only)",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^os/ansible/group_vars/all/vars\\.yml$/"
+      ],
+      "matchStrings": [
+        "microk8s_channel: \"(?<currentValue>[0-9]+\\.[0-9]+)/stable\""
+      ],
+      "depNameTemplate": "microk8s",
+      "datasourceTemplate": "custom.microk8s-stable",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)$"
+    },
     {
       "description": "Zigbee2MQTT application image pinned in Terraform Helm values",
       "customType": "regex",
@@ -43,6 +74,22 @@
     }
   ],
   "packageRules": [
+    {
+      "description": "Propose every new MicroK8s stable minor/major without waiting for Monday; never auto-merge",
+      "matchDatasources": ["custom.microk8s-stable"],
+      "matchPackageNames": ["microk8s"],
+      "schedule": ["at any time"],
+      "automerge": false,
+      "ignoreUnstable": true,
+      "separateMajorMinor": true,
+      "labels": ["dependencies", "microk8s", "manual-maintenance"],
+      "prBodyNotes": [
+        "Official Snap Store classic ARM64 stable release; the proposed value tracks major/minor, not patch releases. Same-track patch refreshes remain managed by snapd.",
+        "Merging this PR changes desired configuration only: it does NOT upgrade the running cluster. Review release notes and explicitly approve downtime before running os/ansible/upgrade-microk8s.yml.",
+        "Never skip Kubernetes minor versions. If the proposed track is multiple minors ahead, upgrade one minor at a time. A new Kubernetes major requires a reviewed upgrade path: the current maintenance tool deliberately supports Kubernetes 1.x only.",
+        "Before maintenance, verify that the proposed numeric /stable channel is available on ARM64. The datasource observes latest/stable, not every named track."
+      ]
+    },
     {
       "description": "Group all Helm chart updates into one PR",
       "matchManagers": ["terraform"],

@@ -157,6 +157,22 @@ or automatic downgrade is configured. The ordinary MicroK8s role refuses
 channel changes on existing installations; fresh installs still use the channel.
 Same-track snap patch releases remain managed by snapd.
 
+Renovate watches the official Snap Store's **classic ARM64 latest/stable**
+release using a custom datasource in [its configuration](../../.github/renovate.json).
+It proposes the release's major/minor as `microk8s_channel`, including future
+major versions, without the other dependencies' Monday creation window.
+Detection happens on the hosted Renovate app's next run, not immediately on
+publication. The Dependency Dashboard and PRs provide the notification; GitHub
+watch/notification settings determine delivery. There is no separate Telegram
+pending-version alert. Patch numbers are intentionally not pinned here.
+
+MicroK8s PRs never auto-merge and merging does not run cluster maintenance.
+Before executing, verify the corresponding numeric `/stable` track exists for
+ARM64. The datasource follows latest/stable, not all named tracks; multiple
+intermediate upgrades may be needed if the node falls behind. Future major
+versions are proposals for review: the current upgrade tool rejects Kubernetes
+2.x until its upgrade path and guards have been adapted.
+
 The [guarded tool](roles/microk8s/files/upgrade.py) supports only a healthy
 single-node Kubernetes 1.x cluster and one minor forward at a time. It locks
 both backup staging and shared maintenance, requires a successful application
