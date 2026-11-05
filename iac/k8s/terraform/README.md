@@ -32,6 +32,16 @@ volume, not Docker entrypoint `GF_*__FILE` or `GF_INSTALL_PLUGINS` conventions.
 Keep the PVC and verify `/api/health`, datasources, dashboards and provisioned
 alerts afterwards. Do not rely on a shell being present in a distroless image.
 
+### Loki chart 21 maintenance
+
+Chart 21 uses strict top-level values validation. The former disabled `minio`
+and `selfMonitoring` blocks must be removed, not passed as `enabled: false`.
+This cluster keeps Monolithic mode, local filesystem/TSDB v13, the existing
+`storage-loki-0` PVC, one replica and no gateway/caches/canary. Do not replace
+the StatefulSet/PVC to bypass an immutable-field error; compare the rendered
+selector, serviceName, podManagementPolicy and volumeClaimTemplates first.
+Major chart numbers do not imply that Loki data may be discarded.
+
 For Renovate provider updates, review release/migration notes, the provider
 constraint and generated lockfile together, then obtain a private real plan
 before merging. PR `validate` does not use cluster/state credentials and is not
