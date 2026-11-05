@@ -22,6 +22,19 @@ The S3 backend uses Terraform's native lockfile (`use_lockfile = true`) to seria
 
 ## Automated deployment
 
+### MetalLB L2-only backend
+
+The load-balancer module uses `IPAddressPool` and `L2Advertisement`, not BGP.
+It explicitly disables the chart's default `frrk8s.enabled` backend; the MetalLB
+controller and speaker still provide L2 address allocation/advertisement.
+FRR-K8s is unnecessary here, and its bundled host-network statuscleaner uses
+port 19443 with a default surge rollout that deadlocks on a single node.
+Increasing the Helm timeout does not resolve that port conflict. Disabling the
+backend removes its workloads/webhook resources; Helm may retain its CRDs.
+Do not enable BGP without reviewing this override and its rollout requirements.
+
+### Deployment workflow
+
 Terraform changes merged to `main` are automatically applied by
 `.github/workflows/terraform-apply.yml` on the Raspberry Pi's self-hosted
 GitHub Actions runner. The workflow runs only when a pull request changing
