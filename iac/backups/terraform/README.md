@@ -28,7 +28,78 @@ Object Lock are not enabled: this minimizes storage costs, but a compromised
 backup writer can delete recovery data. Restic retention is not ransomware
 protection or an immutable backup.
 
-## Provisioning
+## Provider update checklist
+
+Renovate updates the AWS version constraint and this root's
+`.terraform.lock.hcl` together. This does **not** update Kubernetes providers,
+Terraform itself, the AWS CLI or credentials. Merging this directory never
+triggers the Kubernetes apply workflow: complete the manual checks below.
+
+1. Read the provider release notes between the installed and proposed versions.
+   For a major version, also follow the upstream upgrade guide. Look especially
+   for S3/IAM schema changes, defaults, removals and state migrations.
+2. Check out the PR and incorporate current `main`. Verify the diff only
+   changes the intended provider/lockfile and related documentation.
+3. Use the existing `iotropolis` AWS profile. Verify the account privately with
+   `aws --profile iotropolis sts get-caller-identity`. State is sensitive because
+   it includes the backup access key; retain a restricted, off-repository state
+   recovery copy before any apply. Never upload state/plans as Actions artifacts
+   or PR attachments. A state copy alone is not an infrastructure rollback.
+4. Initialize and verify the lockfile. Do not delete it or hand-edit hashes.
+   If regeneration is needed, use `terraform init -upgrade` only after pinning
+   the intended version; review all changed provider selections afterwards.
+
+   ```bash
+   cd iac/backups/terraform
+   terraform init -input=false -lockfile=readonly
+   terraform providers lock \
+     -platform=darwin_arm64 -platform=linux_arm64 -platform=linux_amd64
+   terraform fmt -check
+   terraform validate
+   terraform test
+   ```
+
+   The platforms cover the developer Mac, Pi and hosted validation runners.
+   Commit any legitimate generated lockfile additions, rerun CI, and require
+   signed provider packages/checksums. Never disable TLS/checksum verification.
+5. Run a real, refresh-enabled plan with state locking. CI validation and mocked
+   tests do not read production and cannot prove that the plan is safe. For a
+   provider-only update, **no infrastructure changes** is the expected result.
+   Stop on unexpected bucket/IAM/key replacement, policy changes or destruction;
+   investigate instead of adding `-target`, `-refresh=false` or `-lock=false`.
+
+   Keep all output private, including JSON plans. Example from this root:
+
+   ```bash
+   umask 077
+   review_dir=$(mktemp -d)
+   terraform state pull > "$review_dir/before.tfstate"
+   terraform plan -input=false -lock-timeout=5m \
+     -out="$review_dir/update.tfplan" > "$review_dir/plan.log" 2>&1
+   terraform show -no-color "$review_dir/update.tfplan" > "$review_dir/review.txt"
+   ```
+
+   Inspect the private review file locally. With `-detailed-exitcode`, exit 0
+   means no changes, 2 means changes to review, and 1 is an error (not success).
+6. Record only the nonsecret plan summary/version/platform/test results on the
+   PR, require green CI and merge its reviewed head. Reinitialize from merged
+   `main` with `-lockfile=readonly`. If code/state changed after the review,
+   discard the old plan and review a new one. Apply only the reviewed saved
+   plan (`terraform apply "$review_dir/update.tfplan"`), not an unreviewed
+   auto-approved fresh plan. Even a no-change apply may persist refreshed state.
+7. Confirm a subsequent `terraform plan -detailed-exitcode` returns 0. Check
+   backup/heartbeat health without rotating keys or launching a full restore
+   just for a provider update. Record the outcome and delete the exact temporary
+   plan/log files; retain the state recovery copy in restricted recovery storage
+   for the maintenance window, then dispose of it per your credential policy.
+
+If the update fails, keep the error and state private and investigate before
+retrying. Do not blindly downgrade the provider or push an old state: a newer
+provider may have upgraded resource state schemas. Reverting version files is
+not guaranteed to reverse that migration. Recovery must account for both actual
+AWS resources and state; never force-unlock an active operation.
+
+## Initial provisioning
 
 ```bash
 cd iac/backups/terraform
