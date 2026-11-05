@@ -34,8 +34,8 @@ for service in iotropolis-backup.service iotropolis-backup-restore-check.service
     esac
 done
 
-if pgrep -f '[/]Runner.Worker|^(/usr/bin/)?(apt|apt-get|dpkg|unattended-upgrade)( |$)' >/dev/null; then
-    echo "Reboot deferred: a runner job or package operation is active."
+if pgrep -f '[/]Runner.Worker|[/]iotropolis-microk8s-upgrade( |$)|^(/usr/bin/)?(apt|apt-get|dpkg|unattended-upgrade)( |$)' >/dev/null; then
+    echo "Reboot deferred: a runner job, MicroK8s upgrade or package operation is active."
     exit 0
 else
     result=$?

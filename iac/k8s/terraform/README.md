@@ -541,6 +541,16 @@ longer part of the backup mechanism.
 
 ## Backup recovery acceptance and legacy retirement (2026-11-05)
 
+The node was upgraded from MicroK8s **1.35.6** to **1.36.2**, tracking
+**1.36/stable**, on 2026-11-05 using the
+[explicit Ansible maintenance playbook](../../../os/ansible/upgrade-microk8s.yml).
+A fresh native datastore archive and args/certificates/credentials were encrypted
+in S3 and byte-verified before the refresh. Post-upgrade node, pods and controllers
+were ready and all PV/PVC identities and specifications were unchanged.
+This changes Kubernetes, not application chart/image versions. Minor upgrades
+are explicitly approved operations; they are not scheduled or performed by
+Terraform deployment.
+
 The legacy tar/SQL mechanism is replaced by the
 [application-consistent Restic service](../../../ops/backups/README.md).
 Full S3 recovery passed on 2026-11-04 at 23:44 Europe/Helsinki: 48,090 files,

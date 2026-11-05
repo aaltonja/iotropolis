@@ -7,7 +7,7 @@ node_timezone: Europe/Helsinki
 node_dns_servers: "1.1.1.1 8.8.8.8 2001:14b8:1000::21"
 node_fallback_dns: "9.9.9.9"
 
-microk8s_channel: "1.35/stable"
+microk8s_channel: "1.36/stable"
 microk8s_addons:
   - rbac
   - dns
