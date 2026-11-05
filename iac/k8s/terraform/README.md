@@ -22,6 +22,37 @@ The S3 backend uses Terraform's native lockfile (`use_lockfile = true`) to seria
 
 ## Automated deployment
 
+### Sequential Nextcloud major maintenance
+
+Never merge a direct 33 to 35 image change: Nextcloud does not support skipping
+major versions or downgrading an upgraded database. Use the latest maintenance
+release of the current major, then **34.0.5**, verify it, then **35.0.2**.
+Both Apache images must be pinned to their verified multi-platform digest and
+include ARM64. The official images provide their own compatible PHP runtime;
+the host's Python/Ubuntu and PostgreSQL 17 remain unchanged.
+The startup probe allows up to roughly 15 minutes for entrypoint migrations
+before liveness checks apply; Helm waits up to 20 minutes. Prefetch the pinned
+image first so download time does not consume that maintenance allowance.
+
+Before each major transition, complete a fresh application-consistent encrypted
+backup and retain its snapshot outside ordinary daily retention. During this
+maintenance, move the pre-transition snapshot from tag `production` to
+`pre-nextcloud-35-from33` / `pre-nextcloud-35-from34` under the backup job lock.
+These are rollback points, **not** newly restore-tested acceptances; do not
+give them `recovery-accepted`. Production retention intentionally ignores them.
+Keep the existing accepted recovery snapshot and off-node repository password.
+Review/retire these extra snapshots only after acceptance of the new version.
+
+Wait for each apply and `/status.php`/`occ status` to show the intended version,
+maintenance off and no DB upgrade needed. Run `php -f cron.php` as `www-data`
+at least three times between majors and verify background migration completion
+before proceeding. Check enabled app compatibility, WebDAV read/write round-trip,
+login endpoint and existing PVC identities. The official image entrypoint runs
+the application upgrade; never force unsupported apps or reset the database.
+If rollback is needed, restore matching files/config and PostgreSQL data with
+the old image, rather than only reverting its tag. After the final upgrade,
+complete another backup and leave routine updates/alerts enabled.
+
 ### Grafana chart 14 maintenance
 
 Charts 13/14 introduce the default distroless image, read-only root filesystem,

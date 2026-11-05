@@ -4,15 +4,25 @@ resource "helm_release" "nextcloud" {
   chart      = "nextcloud"
   repository = "https://nextcloud.github.io/helm/"
   version    = "9.4.1" # chart defaults to app 35.0.2; image below remains pinned separately
+  timeout    = 1200
 
   values = [yamlencode({
     image = {
       repository = "nextcloud"
-      tag        = "33.0.10-apache@sha256:53797c68b5b59c983d92be4ef9cc2ece57fbce24d94f1f6981ba6a5e63a59f28"
+      tag        = "34.0.5-apache@sha256:b2255a301d94e004f1af0370e5f1256ffb4ee156b231ac4e76aadd6c0e5b44a4"
       pullPolicy = "IfNotPresent"
     }
 
     replicaCount = 1
+
+    # Major upgrades migrate persisted files/database before Apache starts.
+    startupProbe = {
+      enabled             = true
+      initialDelaySeconds = 30
+      periodSeconds       = 10
+      timeoutSeconds      = 10
+      failureThreshold    = 90
+    }
 
     rbac = {
       enabled = true
