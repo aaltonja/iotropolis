@@ -23,7 +23,7 @@ resource "helm_release" "blackbox_exporter" {
   create_namespace = false
   repository       = "https://prometheus-community.github.io/helm-charts"
   chart            = "prometheus-blackbox-exporter"
-  version          = "11.10.0"
+  version          = "11.20.2"
 
   values = [yamlencode({
     resources = {
