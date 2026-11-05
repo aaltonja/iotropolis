@@ -40,6 +40,43 @@ ansible-playbook -i inventory.yml playbook.yml --ask-vault-pass
 ansible-playbook -i inventory.yml playbook.yml --tags restic_backup
 ```
 
+## Validation and Ubuntu release readiness
+
+The [Ansible CI workflow](../../.github/workflows/ansible-validate.yml) checks
+inventory parsing, both playbooks' syntax and ansible-lint's minimum profile
+(load/schema/syntax correctness). It runs on GitHub-hosted runners, without SSH,
+sudo on the Pi, a vault password or cloud credentials. A temporary copy excludes
+the encrypted vault and local controller configuration. It does not execute
+tasks or prove idempotency, check-mode behavior or Ubuntu 26 compatibility.
+The minimum profile is an initial baseline, not a full production lint audit.
+Controller dependencies are pinned in [requirements-ci.txt](requirements-ci.txt);
+collections use the existing [requirements.yml](requirements.yml).
+
+The inventory uses Ubuntu's `/usr/bin/python3` rather than a version-specific
+Python path. This avoids a stale interpreter path after a future release upgrade;
+it does **not** make an OS upgrade approved or unattended. Normal apt maintenance
+does not perform Ubuntu release upgrades.
+
+Keep the current Ubuntu 24.04 node intact. Before a separate Ubuntu 26 maintenance:
+
+- Confirm ARM64 support for MicroK8s, Docker's target-release repository,
+  Argon One V3 fan/power tooling and the GitHub runner's native dependencies.
+- Update/test the runner role deliberately: it currently rejects anything other
+  than Ubuntu 24.04 and installs release-specific `libicu74`. Do not bypass that
+  assertion merely to make provisioning pass.
+- Verify fresh off-node backups and recovery credentials, plus a bootable
+  full OS/NVMe recovery method and local access. Application Restic snapshots
+  alone do not restore the OS, bootloader, networking or all host configuration.
+- Schedule downtime, stop deployments/maintenance, and validate SSH/network,
+  storage/USB coordinator, cooling, Docker, MicroK8s, certificates, applications,
+  monitoring and a new backup after upgrading. Do not mix this with DB or
+  Kubernetes upgrades.
+
+A destructive node-rebuild/startup drill is deferred until spare hardware or
+another suitable isolated environment is available; never wipe the live node
+to perform it. The completed isolated file/database restore remains useful,
+but is not proof of a full node rebuild.
+
 ## Roles
 
 | Role | What it does |
