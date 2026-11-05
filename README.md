@@ -9,11 +9,14 @@ iotropolis/
   .mcp.json             # Shared GitHub MCP server configuration
   .github/agents/       # Repo-owned Copilot agent profiles
   ops/
+    backups/            # Application-consistent encrypted backup orchestration
     node-observer/      # Pi-hosted weekly review and draft PR pipeline
   os/
     install.sh          # Legacy manual reference runbook (superseded by Ansible)
     ansible/            # Automated node provisioning — see os/ansible/README.md
   iac/
+    backups/
+      terraform/        # Private encrypted-backup S3 storage; manually applied
     k8s/
       terraform/        # Kubernetes workloads via Terraform + Helm — see iac/k8s/terraform/README.md
 ```
@@ -24,6 +27,7 @@ iotropolis/
 |---|---|---|
 | Physical node OS | Ansible | [os/ansible/README.md](os/ansible/README.md) |
 | Kubernetes workloads | Terraform + Helm; merged changes applied by a Pi-hosted GitHub Actions runner | [iac/k8s/terraform/README.md](iac/k8s/terraform/README.md) |
+| Encrypted backups | Restic + private AWS S3; daily 00:30, 7/4/3 retention; full file/database recovery tested | [ops/backups/README.md](ops/backups/README.md) |
 | Dependency updates | Renovate | [.github/renovate.json](.github/renovate.json) |
 | Workflow validation | actionlint with the Pi runner label declared in `.github/actionlint.yaml` | [.github/workflows/](.github/workflows/) |
 | Agent GitHub access | GitHub MCP server | [.mcp.json](.mcp.json) |
@@ -72,7 +76,7 @@ versions.
 - **Node**: Raspberry Pi 5 in Argon One V3 case
 - **Storage**: 465 GB NVMe (boot + cluster storage)
 - **Zigbee coordinator**: Sonoff Zigbee 3.0 USB Dongle Plus V2
-- **Kubernetes**: MicroK8s `1.35/stable` (single-node, multi-node expansion planned)
+- **Kubernetes**: MicroK8s `1.36/stable` (single-node); [explicit guarded upgrades](os/ansible/README.md#explicit-microk8s-minor-upgrades)
 
 ## Tunnel / remote access
 

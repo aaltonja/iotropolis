@@ -1,0 +1,23 @@
+---
+- name: Ensure maintenance lock group exists
+  ansible.builtin.group:
+    name: github-runner
+    system: true
+
+- name: Create shared maintenance lock directory
+  ansible.builtin.file:
+    path: /var/lib/iotropolis-maintenance
+    state: directory
+    owner: root
+    group: github-runner
+    mode: "0750"
+
+- name: Create shared lock without changing its inode
+  ansible.builtin.file:
+    path: /var/lib/iotropolis-maintenance/operation.lock
+    state: touch
+    owner: root
+    group: github-runner
+    mode: "0660"
+    modification_time: preserve
+    access_time: preserve

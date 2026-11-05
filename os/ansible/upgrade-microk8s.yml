@@ -1,0 +1,38 @@
+---
+- name: Explicit single-node MicroK8s maintenance
+  hosts: all
+  become: true
+  tasks:
+    - name: Require explicit maintenance approval
+      ansible.builtin.assert:
+        that:
+          - microk8s_upgrade_confirm | default(false) | bool
+          - microk8s_channel is match('^1\.[0-9]+/stable$')
+        fail_msg: Review release notes and approve downtime with -e microk8s_upgrade_confirm=true.
+
+    - name: Install guarded upgrade tool
+      ansible.builtin.copy:
+        src: roles/microk8s/files/upgrade.py
+        dest: /usr/local/sbin/iotropolis-microk8s-upgrade
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Run upgrade independently of the SSH connection
+      ansible.builtin.command:
+        argv:
+          - systemd-run
+          - --unit=iotropolis-microk8s-upgrade
+          - --property=Type=oneshot
+          - --property=UMask=0077
+          - --property=TimeoutStartSec=1h
+          - --wait
+          - --collect
+          - /usr/local/sbin/iotropolis-microk8s-upgrade
+          - --channel
+          - "{{ microk8s_channel }}"
+          - --confirm-maintenance
+      async: 3700
+      poll: 15
+      changed_when: true
+      when: not ansible_check_mode
