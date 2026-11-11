@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 import re
 import unittest
+from urllib.parse import parse_qs, urlparse
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -40,9 +41,24 @@ class MicroK8sRenovateTests(unittest.TestCase):
     def test_datasource_uses_official_stable_api_with_arm64_headers(self):
         source = self.config["customDatasources"]["microk8s-stable"]
         self.assertEqual(source["defaultRegistryUrlTemplate"],
-                         "https://api.snapcraft.io/api/v1/snaps/details/microk8s?channel=stable")
+                         "https://api.snapcraft.io/api/v1/snaps/details/microk8s?channel=stable&architecture=arm64")
         host = next(h for h in self.config["hostRules"]
                     if h["matchHost"] == "https://api.snapcraft.io/")
         self.assertEqual(host["headers"]["X-Ubuntu-Architecture"], "arm64")
         self.assertEqual(host["headers"]["X-Ubuntu-Series"], "16")
         self.assertTrue(all(name.startswith("X-") for name in host["headers"]))
+
+    def test_http_cache_url_is_partitioned_by_requested_architecture(self):
+        source = self.config["customDatasources"]["microk8s-stable"]
+        url = source["defaultRegistryUrlTemplate"]
+        query = parse_qs(urlparse(url).query)
+        host = next(h for h in self.config["hostRules"]
+                    if h["matchHost"] == "https://api.snapcraft.io/")
+        self.assertEqual(query["channel"], ["stable"])
+        self.assertEqual(query["architecture"],
+                         [host["headers"]["X-Ubuntu-Architecture"]])
+        self.assertNotEqual(url, url.replace("architecture=arm64", "architecture=amd64"))
+        transform = source["transformTemplates"][0]
+        self.assertIn("'arm64' in $.architecture", transform)
+        self.assertIn("$.channel = 'stable'", transform)
+        self.assertIn("$.confinement = 'classic'", transform)
