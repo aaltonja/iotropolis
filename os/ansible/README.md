@@ -199,6 +199,12 @@ Same-track snap patch releases remain managed by snapd.
 
 Renovate watches the official Snap Store's **classic ARM64 latest/stable**
 release using a custom datasource in [its configuration](../../.github/renovate.json).
+The Snap Store request requires `X-Ubuntu-Series: 16` and
+`X-Ubuntu-Architecture: arm64`. Its URL also includes `architecture=arm64` to
+partition Renovate's URL-keyed HTTP cache from requests for other architectures;
+the query parameter does not replace the architecture header. The transform
+still rejects responses that are not classic ARM64 stable releases. A shared
+URL with an AMD64 response can otherwise produce a `no-result` lookup warning.
 It proposes the release's major/minor as `microk8s_channel`, including future
 major versions, without the other dependencies' daily 05:00-08:00
 Europe/Helsinki PR creation window. This window permits PR creation when hosted

@@ -15,7 +15,7 @@
   ],
   "customDatasources": {
     "microk8s-stable": {
-      "defaultRegistryUrlTemplate": "https://api.snapcraft.io/api/v1/snaps/details/microk8s?channel=stable",
+      "defaultRegistryUrlTemplate": "https://api.snapcraft.io/api/v1/snaps/details/microk8s?channel=stable&architecture=arm64",
       "format": "json",
       "transformTemplates": [
         "{\"releases\": ($.channel = 'stable' and $.confinement = 'classic' and 'arm64' in $.architecture and $exists($match($.version, /^v?[0-9]+\\.[0-9]+\\.[0-9]+$/))) ? [{\"version\": $replace($.version, /^v?([0-9]+\\.[0-9]+)\\.[0-9]+$/, '$1')}] : [], \"homepage\": \"https://canonical.com/microk8s/docs\", \"sourceUrl\": \"https://github.com/canonical/microk8s\"}"
