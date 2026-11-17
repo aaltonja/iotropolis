@@ -260,6 +260,35 @@ class ReviewerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unique prior finding"):
             review.validate_report(self.report, self.snapshot, previous)
 
+    def test_missing_prior_follow_up_is_saved_as_unknown_and_flagged(self):
+        old = self.root / "state/reports/20261007T180154606588Z"
+        old.mkdir(parents=True)
+        prior = {
+            "summary": "Historical issues",
+            "findings": [
+                {"id": "restarts"},
+                {"id": "disk-warning"},
+            ],
+        }
+        (old / "report.json").write_text(json.dumps(prior))
+        self.report["maintenance"]["follow_up"] = [{
+            "finding_id": "restarts", "status": "unknown", "evidence": [],
+            "assessment": "Current evidence cannot establish whether this is resolved.",
+        }]
+
+        self.execute()
+
+        saved = sorted((self.root / "state/reports").glob("*/report.json"))[-1]
+        report = json.loads(saved.read_text())
+        omitted = next(
+            item for item in report["maintenance"]["follow_up"]
+            if item["finding_id"] == "disk-warning"
+        )
+        self.assertEqual(omitted["status"], "unknown")
+        self.assertEqual(omitted["evidence"], [])
+        self.assertIn("omitted required prior-finding follow-ups", report["summary"])
+        self.assertIn("disk-warning", report["maintenance"]["priority_actions"][-1])
+
     def test_review_passes_legacy_findings_to_agent_and_persists_maintenance_digest(self):
         old = self.root / "state/reports/20261007T180154606588Z"
         old.mkdir(parents=True)

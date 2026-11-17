@@ -43,6 +43,48 @@ def readable(path):
     )
 
 
+def complete_missing_follow_up(report, previous_reports):
+    maintenance = report.get("maintenance")
+    if not isinstance(maintenance, dict):
+        return []
+    follow_up = maintenance.get("follow_up")
+    if not isinstance(follow_up, list):
+        return []
+    previous_ids = {
+        finding["id"] for previous in previous_reports
+        for finding in previous["report"]["findings"]
+    }
+    followed_ids = {
+        item["finding_id"] for item in follow_up
+        if isinstance(item, dict) and isinstance(item.get("finding_id"), str)
+    }
+    missing_ids = sorted(previous_ids - followed_ids)
+    if not missing_ids:
+        return []
+
+    for identifier in missing_ids:
+        follow_up.append({
+            "finding_id": identifier,
+            "status": "unknown",
+            "assessment": "The agent omitted this required follow-up; no status can be assessed automatically.",
+            "evidence": [],
+        })
+
+    if isinstance(report.get("summary"), str):
+        report["summary"] += (
+            " The agent omitted required prior-finding follow-ups; the runner marked "
+            "them unknown rather than infer their status."
+        )
+    actions = maintenance.get("priority_actions")
+    if isinstance(actions, list):
+        actions.append(
+            "Manually assess prior findings omitted from follow-up: "
+            + ", ".join(missing_ids)
+            + "."
+        )
+    return missing_ids
+
+
 def validate_report(report, snapshot, previous_reports=()):
     if not isinstance(report, dict) or not isinstance(report.get("summary"), str):
         raise ValueError("Report must contain a summary string")
@@ -276,6 +318,7 @@ def review(arguments):
             if not report_path.is_file():
                 raise ValueError(f"Agent did not write report.json; see {output / 'agent-response.txt'}")
             report = json.loads(report_path.read_text())
+            complete_missing_follow_up(report, reports)
             validate_report(report, snapshot, reports)
             changes = changed_files(workspace, baseline)
             (output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
