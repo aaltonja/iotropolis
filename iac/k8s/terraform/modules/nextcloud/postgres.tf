@@ -27,7 +27,7 @@ resource "kubernetes_stateful_set_v1" "nextcloud_db" {
       spec {
         container {
           name  = "postgres"
-          image = "postgres:17"
+          image = "postgres:19"
 
           port {
             container_port = 5432
