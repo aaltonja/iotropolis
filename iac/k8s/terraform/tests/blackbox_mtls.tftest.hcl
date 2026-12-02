@@ -214,4 +214,15 @@ run "protection_alert" {
     ])) == 1
     error_message = "A dedicated critical protection alert must detect failed denial probes and failed scrapes after two minutes."
   }
+
+  assert {
+    condition = length(flatten([
+      for group in yamldecode(helm_release.grafana.values[0]).alerting["rules.yaml"].groups : [
+        for rule in group.rules : rule.uid
+        if contains(["pod-error-logs", "pod-fatal-logs"], rule.uid) &&
+        strcontains(rule.data[0].model.expr, "namespace!~\"grafana|logging|traefik\"")
+      ]
+    ])) == 2
+    error_message = "Both pod log alerts must exclude the Traefik namespace."
+  }
 }

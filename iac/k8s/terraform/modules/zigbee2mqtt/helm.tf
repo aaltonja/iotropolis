@@ -1,9 +1,12 @@
 resource "helm_release" "zigbee2mqtt" {
-  name       = var.release_name
-  namespace  = var.namespace
-  chart      = "zigbee2mqtt"
-  repository = "https://koenkk.github.io/zigbee2mqtt-chart"
-  version    = "2.14.3"
+  name            = var.release_name
+  namespace       = var.namespace
+  chart           = "zigbee2mqtt"
+  repository      = "https://koenkk.github.io/zigbee2mqtt-chart"
+  version         = "2.14.3"
+  timeout         = 600
+  cleanup_on_fail = true
+  atomic          = true
 
   values = [yamlencode(
     {
@@ -11,39 +14,7 @@ resource "helm_release" "zigbee2mqtt" {
       image = {
         tag = "2.14.3"
       }
-      ingress = {
-        enabled = true
-        annotations = {
-          "nginx.ingress.kubernetes.io/ssl-redirect" = "true"
-          "cert-manager.io/cluster-issuer"           = "${var.cluster_issuer}"
-        }
-        ingressClassName = "nginx"
-        hosts = [
-          {
-            host = "z2m.${var.root_domain}"
-            paths = [
-              {
-                path     = "/"
-                pathType = "Prefix"
-                backend = {
-                  service = {
-                    name = var.release_name
-                    port = {
-                      number = 8080
-                    }
-                  }
-                }
-              }
-            ]
-          }
-        ],
-        tls = [
-          {
-            hosts      = ["z2m.${var.root_domain}"]
-            secretName = "z2m-tls-cert"
-          }
-        ]
-      }
+      ingress = { enabled = false }
       service = {
         type = "ClusterIP"
       }

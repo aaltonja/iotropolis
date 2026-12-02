@@ -63,6 +63,46 @@
       "versioningTemplate": "docker"
     },
     {
+      "description": "Traefik Helm chart version pinned in Terraform module defaults",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^iac/k8s/terraform/modules/traefik/variables\\.tf$/"
+      ],
+      "matchStrings": [
+        "variable\\s+\"chart_version\"\\s*\\{[^}]*default\\s*=\\s*\"(?<currentValue>[^\"\\s]+)\""
+      ],
+      "depNameTemplate": "traefik",
+      "datasourceTemplate": "helm",
+      "registryUrlTemplate": "https://traefik.github.io/charts",
+      "versioningTemplate": "helm"
+    },
+    {
+      "description": "Traefik image version pinned in Terraform module defaults",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^iac/k8s/terraform/modules/traefik/variables\\.tf$/"
+      ],
+      "matchStrings": [
+        "variable\\s+\"image_tag\"\\s*\\{[^}]*default\\s*=\\s*\"(?<currentValue>[^\"\\s]+)\""
+      ],
+      "depNameTemplate": "traefik",
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker"
+    },
+    {
+      "description": "Monitor the vendored Kubernetes Gateway API CRD bundle",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^iac/k8s/terraform/modules/traefik/crds\\.tf$/"
+      ],
+      "matchStrings": [
+        "gateway-api-crds-(?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)\\.yaml"
+      ],
+      "depNameTemplate": "kubernetes-sigs/gateway-api",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "semver"
+    },
+    {
       "description": "cloudflared Docker image version in Ansible vars",
       "customType": "regex",
       "managerFilePatterns": [
@@ -74,6 +114,25 @@
     }
   ],
   "packageRules": [
+    {
+      "description": "Review Traefik chart and image updates for Gateway API compatibility",
+      "matchDatasources": ["helm", "docker"],
+      "matchPackageNames": ["traefik"],
+      "automerge": false,
+      "prBodyNotes": [
+        "The chart and image are pinned independently. Review their compatibility and release notes, including Gateway API support, before applying. Verify Gateway listeners, routes, TLS and application reachability after deployment."
+      ]
+    },
+    {
+      "description": "Track Gateway API releases without automatically changing the vendored CRD bundle",
+      "matchDatasources": ["github-releases"],
+      "matchPackageNames": ["kubernetes-sigs/gateway-api"],
+      "dependencyDashboardApproval": true,
+      "automerge": false,
+      "prBodyNotes": [
+        "This update only changes the Terraform bundle filename reference; it does not download the new CRDs. Review Gateway API and Traefik compatibility, vendor the complete release bundle, and plan a safe CRD upgrade before merging."
+      ]
+    },
     {
       "description": "Propose every new MicroK8s stable minor/major without waiting for Monday; never auto-merge",
       "matchDatasources": ["custom.microk8s-stable"],

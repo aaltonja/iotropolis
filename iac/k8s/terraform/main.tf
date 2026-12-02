@@ -46,11 +46,13 @@ module "load-balancer" {
   reserved_ip  = var.lb_reserved_ip
 }
 
-module "ingress-nginx" {
-  source = "./modules/ingress"
+module "traefik" {
+  source = "./modules/traefik"
 
-  namespace    = var.ingress_namespace
-  release_name = var.ingress_release_name
+  namespace      = var.traefik_namespace
+  release_name   = var.traefik_release_name
+  cluster_issuer = module.cert-manager.cluster_issuer
+  root_domain    = var.root_domain
 
   depends_on = [module.cert-manager, module.load-balancer]
 }
@@ -113,7 +115,10 @@ module "zigbee2mqtt" {
 
   gui_auth_token = var.z2m_gui_auth_token
 
-  depends_on = [module.mqtt, module.ingress-nginx, module.homeassistant]
+  gateway_name      = module.traefik.gateway_name
+  gateway_namespace = module.traefik.gateway_namespace
+
+  depends_on = [module.mqtt, module.traefik, module.homeassistant]
 }
 
 module "homeassistant" {
@@ -126,7 +131,10 @@ module "homeassistant" {
 
   root_domain = var.root_domain
 
-  depends_on = [module.mqtt, module.ingress-nginx]
+  gateway_name      = module.traefik.gateway_name
+  gateway_namespace = module.traefik.gateway_namespace
+
+  depends_on = [module.mqtt, module.traefik]
 }
 
 module "nextcloud" {
@@ -140,7 +148,10 @@ module "nextcloud" {
   nextcloud_db_password    = var.nextcloud_db_password
   redis_password           = var.nextcloud_redis_password
 
-  depends_on = [module.ingress-nginx, module.cert-manager]
+  gateway_name      = module.traefik.gateway_name
+  gateway_namespace = module.traefik.gateway_namespace
+
+  depends_on = [module.traefik, module.cert-manager]
 }
 
 module "blackbox-exporter" {
@@ -182,5 +193,23 @@ module "grafana" {
   telegram_bot_token = var.telegram_bot_token
   telegram_chat_id   = var.telegram_chat_id
 
-  depends_on = [module.prometheus, module.loki, module.ingress-nginx]
+  gateway_name      = module.traefik.gateway_name
+  gateway_namespace = module.traefik.gateway_namespace
+
+  depends_on = [module.prometheus, module.loki, module.traefik]
+}
+
+module "uptime-kuma" {
+  source = "./modules/uptime-kuma"
+
+  namespace    = "uptime-kuma"
+  release_name = "uptime-kuma"
+
+  root_domain    = var.root_domain
+  cluster_issuer = module.cert-manager.cluster_issuer
+
+  gateway_name      = module.traefik.gateway_name
+  gateway_namespace = module.traefik.gateway_namespace
+
+  depends_on = [module.traefik, module.cert-manager]
 }

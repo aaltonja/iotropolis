@@ -1,9 +1,12 @@
 resource "helm_release" "hass" {
-  name       = var.release_name
-  namespace  = var.namespace
-  chart      = "home-assistant"
-  repository = "http://pajikos.github.io/home-assistant-helm-chart/"
-  version    = "0.3.91"
+  name            = var.release_name
+  namespace       = var.namespace
+  chart           = "home-assistant"
+  repository      = "http://pajikos.github.io/home-assistant-helm-chart/"
+  version         = "0.3.91"
+  timeout         = 600
+  cleanup_on_fail = true
+  atomic          = true
 
   values = [yamlencode(
     {
@@ -22,37 +25,7 @@ resource "helm_release" "hass" {
       }
 
       ingress = {
-        enabled = true
-        annotations = {
-          "nginx.ingress.kubernetes.io/ssl-redirect" = "true"
-          "cert-manager.io/cluster-issuer"           = "${var.cluster_issuer}"
-        }
-        className = "nginx"
-        hosts = [
-          {
-            host = "hass.${var.root_domain}"
-            paths = [
-              {
-                path     = "/"
-                pathType = "Prefix"
-                backend = {
-                  service = {
-                    name = "hass"
-                    port = {
-                      number = 8080
-                    }
-                  }
-                }
-              }
-            ]
-          }
-        ],
-        tls = [
-          {
-            hosts      = ["hass.${var.root_domain}"]
-            secretName = "hass-tls-cert"
-          }
-        ]
+        enabled = false
       }
 
       configuration = {

@@ -60,6 +60,9 @@ resource "helm_release" "grafana" {
   repository       = "https://grafana-community.github.io/helm-charts"
   chart            = "grafana"
   version          = "14.4.1"
+  timeout          = 600
+  cleanup_on_fail  = true
+  atomic           = true
 
   values = [yamlencode({
     adminPassword = var.admin_password
@@ -173,21 +176,7 @@ resource "helm_release" "grafana" {
       }
     }
 
-    ingress = {
-      enabled = true
-      annotations = {
-        "nginx.ingress.kubernetes.io/ssl-redirect" = "true"
-        "cert-manager.io/cluster-issuer"           = var.cluster_issuer
-      }
-      ingressClassName = "nginx"
-      hosts            = ["monitoring.${var.root_domain}"]
-      tls = [
-        {
-          hosts      = ["monitoring.${var.root_domain}"]
-          secretName = "grafana-tls-cert"
-        }
-      ]
-    }
+    ingress = { enabled = false }
 
     # ---------------------------------------------------------------------------
     # Provisioned alert rules — no manual setup in the UI needed.
@@ -291,7 +280,7 @@ resource "helm_release" "grafana" {
                     relativeTimeRange = { from = 300, to = 0 }
                     model = {
                       refId     = "A"
-                      expr      = "sum by (namespace, pod) (count_over_time({namespace=~\".+\", namespace!~\"grafana|logging|ingress-nginx\"} |~ \"(?i)(error|exception)\" [5m]))"
+                      expr      = "sum by (namespace, pod) (count_over_time({namespace=~\".+\", namespace!~\"grafana|logging|traefik\"} |~ \"(?i)(error|exception)\" [5m]))"
                       queryType = "range"
                     }
                   },
@@ -347,7 +336,7 @@ resource "helm_release" "grafana" {
                     relativeTimeRange = { from = 300, to = 0 }
                     model = {
                       refId     = "A"
-                      expr      = "sum by (namespace, pod) (count_over_time({namespace=~\".+\", namespace!~\"grafana|logging|ingress-nginx\"} |~ \"(?i)(fatal|panic)\" [5m]))"
+                      expr      = "sum by (namespace, pod) (count_over_time({namespace=~\".+\", namespace!~\"grafana|logging|traefik\"} |~ \"(?i)(fatal|panic)\" [5m]))"
                       queryType = "range"
                     }
                   },

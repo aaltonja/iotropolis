@@ -326,7 +326,9 @@ All secrets and environment-specific values go in `env.tfvars` (not committed to
 | Variable | Description |
 |---|---|
 | `kubeconfig_path` | Path to kubeconfig |
-| `lb_reserved_ip` | MetalLB IP for the ingress load balancer |
+| `lb_reserved_ip` | MetalLB IP for the Traefik load balancer |
+| `traefik_namespace` | Namespace for the Traefik Gateway controller |
+| `traefik_release_name` | Helm release name for Traefik |
 | `root_domain` | Base domain (e.g. `iotropolis.fi`) |
 | `cloudflare_dns_api_token` | Cloudflare API token for cert-manager DNS-01 challenge |
 | `acme_email` | Email for Let's Encrypt registration |
@@ -548,7 +550,7 @@ has not been verified from a non-Finnish connection.
 Home Assistant no longer reads HTTP settings from `configuration.yaml`; they live in its own storage on the PVC and are not managed by Terraform. After a fresh install or PVC loss, set them again in the UI under **Settings** > **System** > **Network**:
 
 - Reverse proxy: `use_x_forwarded_for` enabled
-- Trusted proxies: the ingress-nginx pod network (microk8s default `10.1.0.0/16`)
+- Trusted proxies: the Traefik pod network (microk8s default `10.1.0.0/16`)
 
 Without these, requests via `https://hass.<root_domain>` fail with `400 Bad Request`.
 
@@ -764,10 +766,23 @@ and the important automations manually after updating.
 
 ## Modules
 
+Traefik implements the Kubernetes Gateway API. A shared Gateway terminates TLS
+using a cert-manager wildcard certificate; the application modules expose their
+services through HTTPRoutes. Public access is subject to Cloudflare policies.
+Renovate tracks the independently pinned Traefik chart and image. Review their
+compatibility and Gateway API support before updating either one. Gateway API
+releases appear on the Renovate Dependency Dashboard only: requesting an update
+changes the bundle filename reference, not the vendored CRDs. Manually review,
+vendor and plan CRD upgrades; never merge a filename-only update. Confirm which
+CRDs Terraform manages before applying: the current `kubectl_manifest` resource
+tracks only the GatewayClass CRD from the multi-document bundle, not the other
+CRDs. A full upgrade requires a separately reviewed ownership and rollout plan.
+Verify listeners, routes, TLS and application reachability after changes.
+
 | Module | Namespace | Description |
 |---|---|---|
 | `cert-manager` | `cert-manager` | TLS certificates via Let's Encrypt (DNS-01 via Cloudflare) |
-| `ingress` | `ingress-nginx` | NGINX ingress controller |
+| `traefik` | `traefik` | Gateway API controller and shared TLS Gateway |
 | `load-balancer` | `metallb` | MetalLB bare-metal load balancer |
 | `prometheus` | `monitoring` | Prometheus + Alertmanager + node-exporter + kube-state-metrics |
 | `blackbox-exporter` | `monitoring` | HTTP/HTTPS endpoint probing |
@@ -777,4 +792,4 @@ and the important automations manually after updating.
 | `zigbee2mqtt` | `z2m` | Zigbee coordinator bridge |
 | `homeassistant` | `hass` | Home Assistant |
 | `nextcloud` | `nextcloud` | Nextcloud + PostgreSQL + Redis |
-| `uptime-kuma` | `uptime-kuma` | Uptime monitoring _(module exists but not yet wired into main.tf)_ |
+| `uptime-kuma` | `uptime-kuma` | Uptime monitoring |
