@@ -1,7 +1,6 @@
 mock_provider "helm" {}
 mock_provider "kubernetes" {}
 mock_provider "kubectl" {}
-mock_provider "null" {}
 
 run "traefik_gateway" {
   command = plan
