@@ -77,6 +77,20 @@ another suitable isolated environment is available; never wipe the live node
 to perform it. The completed isolated file/database restore remains useful,
 but is not proof of a full node rebuild.
 
+### Host-path provisioner
+
+The node's host-path provisioner was updated to `cdkbot/hostpath-provisioner:1.6.0`
+and its `microk8s-hostpath` ClusterRole was granted `patch` on persistent volumes,
+following the [upstream fix](https://github.com/canonical/microk8s-core-addons/pull/359)
+for repeated deprecated Endpoints warnings. A temporary claim was provisioned and
+tested for read/write, and the existing claims remained bound.
+
+The local core addon checkout still follows the old `1.31` branch, whose host-path
+manifest specifies version 1.5.0 and lacks that permission. Reapplying that stale
+manifest can undo the fix. Before re-enabling or updating the addon, reconcile
+the addon checkout with the installed MicroK8s version and verify its image and
+RBAC; do not disable host-path storage as an upgrade shortcut.
+
 ## Roles
 
 | Role | What it does |
