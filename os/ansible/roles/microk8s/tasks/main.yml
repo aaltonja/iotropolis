@@ -30,10 +30,51 @@
   changed_when: false
   timeout: 120
 
+- name: Validate host-path addon manifest before enabling addons
+  tags: hostpath_guard
+  when:
+    - "'hostpath-storage' in microk8s_addons"
+    - not ansible_check_mode or microk8s_installed.rc == 0
+  block:
+    - name: Read host-path addon manifest
+      ansible.builtin.slurp:
+        src: /var/snap/microk8s/common/addons/core/addons/hostpath-storage/storage.yaml
+      register: hostpath_addon_manifest
+
+    - name: Refuse outdated host-path addon configuration
+      ansible.builtin.include_tasks: hostpath_guard.yml
+      vars:
+        hostpath_guard_objects: "{{ hostpath_addon_manifest.content | b64decode | from_yaml_all | list }}"
+
 - name: Enable MicroK8s addons
   command: microk8s enable {{ item }}
   loop: "{{ microk8s_addons }}"
   changed_when: false
+
+- name: Validate running host-path provisioner
+  tags: hostpath_guard
+  when:
+    - "'hostpath-storage' in microk8s_addons"
+    - not ansible_check_mode
+  block:
+    - name: Read host-path deployment
+      ansible.builtin.command:
+        argv: [microk8s, kubectl, -n, kube-system, get, deployment, hostpath-provisioner, -o, json]
+      register: hostpath_deployment
+      changed_when: false
+
+    - name: Read host-path ClusterRole
+      ansible.builtin.command:
+        argv: [microk8s, kubectl, get, clusterrole, microk8s-hostpath, -o, json]
+      register: hostpath_clusterrole
+      changed_when: false
+
+    - name: Refuse outdated running host-path configuration
+      ansible.builtin.include_tasks: hostpath_guard.yml
+      vars:
+        hostpath_guard_objects:
+          - "{{ hostpath_deployment.stdout | from_json }}"
+          - "{{ hostpath_clusterrole.stdout | from_json }}"
 
 - name: Configure kubelet container log rotation
   lineinfile:

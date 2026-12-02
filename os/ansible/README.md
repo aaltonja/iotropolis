@@ -46,8 +46,9 @@ The [Ansible CI workflow](../../.github/workflows/ansible-validate.yml) checks
 inventory parsing, both playbooks' syntax and ansible-lint's minimum profile
 (load/schema/syntax correctness). It runs on GitHub-hosted runners, without SSH,
 sudo on the Pi, a vault password or cloud credentials. A temporary copy excludes
-the encrypted vault and local controller configuration. It does not execute
-tasks or prove idempotency, check-mode behavior or Ubuntu 26 compatibility.
+the encrypted vault and local controller configuration. It also runs the
+host-path guard against local fixtures, but does not execute provisioning tasks
+or prove idempotency, check-mode behavior or Ubuntu 26 compatibility.
 The minimum profile is an initial baseline, not a full production lint audit.
 Controller dependencies are pinned in [requirements-ci.txt](requirements-ci.txt);
 collections use the existing [requirements.yml](requirements.yml).
@@ -85,11 +86,17 @@ following the [upstream fix](https://github.com/canonical/microk8s-core-addons/p
 for repeated deprecated Endpoints warnings. A temporary claim was provisioned and
 tested for read/write, and the existing claims remained bound.
 
-The local core addon checkout still follows the old `1.31` branch, whose host-path
-manifest specifies version 1.5.0 and lacks that permission. Reapplying that stale
-manifest can undo the fix. Before re-enabling or updating the addon, reconcile
-the addon checkout with the installed MicroK8s version and verify its image and
-RBAC; do not disable host-path storage as an upgrade shortcut.
+The core addon checkout was reconciled with the source bundled in the installed
+MicroK8s snap. The MicroK8s role checks the host-path manifest before enabling
+addons and checks the live deployment and ClusterRole afterward; it fails if the
+image is older than 1.6.0 or the persistent-volume patch permission is missing.
+Check mode validates the manifest but skips the live check because enabling an
+addon is skipped in check mode. On a fresh host where MicroK8s is not installed,
+check mode skips both checks.
+
+The guard does not prevent manual addon commands. Before manually re-enabling or
+updating the addon, verify the checkout's image and RBAC; do not disable host-path
+storage as an upgrade shortcut.
 
 ## Roles
 
