@@ -49,3 +49,4 @@ jobs:
           ansible-inventory -i inventory.yml --list > /dev/null
           ansible-playbook -i inventory.yml playbook.yml upgrade-microk8s.yml --syntax-check
           ansible-lint --offline --profile min playbook.yml upgrade-microk8s.yml
+          ansible-playbook -i localhost, tests/hostpath_guard.yml

@@ -1,0 +1,77 @@
+---
+- name: Test host-path addon guard
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    hostpath_role:
+      kind: ClusterRole
+      metadata:
+        name: microk8s-hostpath
+      rules:
+        - apiGroups: [""]
+          resources: [persistentvolumes]
+          verbs: [get, patch]
+    hostpath_role_without_patch:
+      kind: ClusterRole
+      metadata:
+        name: microk8s-hostpath
+      rules:
+        - apiGroups: [""]
+          resources: [persistentvolumes]
+          verbs: [get]
+    hostpath_deployment:
+      kind: Deployment
+      metadata:
+        name: hostpath-provisioner
+      spec:
+        template:
+          spec:
+            containers:
+              - name: hostpath-provisioner
+                image: cdkbot/hostpath-provisioner:1.6.0
+    old_hostpath_deployment:
+      kind: Deployment
+      metadata:
+        name: hostpath-provisioner
+      spec:
+        template:
+          spec:
+            containers:
+              - name: hostpath-provisioner
+                image: cdkbot/hostpath-provisioner:1.5.0
+  tasks:
+    - name: Accept fixed host-path configuration
+      ansible.builtin.include_tasks: ../roles/microk8s/tasks/hostpath_guard.yml
+      vars:
+        hostpath_guard_objects: [ "{{ hostpath_deployment }}", "{{ hostpath_role }}" ]
+
+    - name: Check that the old provisioner is rejected
+      block:
+        - name: Check old image
+          ansible.builtin.include_tasks: ../roles/microk8s/tasks/hostpath_guard.yml
+          vars:
+            hostpath_guard_objects: [ "{{ old_hostpath_deployment }}", "{{ hostpath_role }}" ]
+        - name: Fail if old image was accepted
+          ansible.builtin.fail:
+            msg: The guard accepted an outdated host-path image.
+      rescue:
+        - name: Verify the guard rejected the old image
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task.name == 'Require a patched host-path provisioner and persistent-volume permissions'
+
+    - name: Check that missing persistent-volume patch permission is rejected
+      block:
+        - name: Check missing permission
+          ansible.builtin.include_tasks: ../roles/microk8s/tasks/hostpath_guard.yml
+          vars:
+            hostpath_guard_objects: [ "{{ hostpath_deployment }}", "{{ hostpath_role_without_patch }}" ]
+        - name: Fail if missing permission was accepted
+          ansible.builtin.fail:
+            msg: The guard accepted a ClusterRole without persistent-volume patch permission.
+      rescue:
+        - name: Verify the guard rejected the missing permission
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task.name == 'Require a patched host-path provisioner and persistent-volume permissions'

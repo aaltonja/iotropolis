@@ -1,0 +1,38 @@
+---
+- name: Identify host-path deployment and ClusterRole
+  ansible.builtin.set_fact:
+    hostpath_guard_deployments: >-
+      {{ hostpath_guard_objects | selectattr('kind', 'equalto', 'Deployment')
+         | selectattr('metadata.name', 'equalto', 'hostpath-provisioner') | list }}
+    hostpath_guard_roles: >-
+      {{ hostpath_guard_objects | selectattr('kind', 'equalto', 'ClusterRole')
+         | selectattr('metadata.name', 'equalto', 'microk8s-hostpath') | list }}
+
+- name: Require host-path deployment and ClusterRole
+  ansible.builtin.assert:
+    that:
+      - hostpath_guard_deployments | length == 1
+      - hostpath_guard_roles | length == 1
+    fail_msg: Host-path configuration must contain the expected deployment and ClusterRole.
+
+- name: Identify host-path container and persistent-volume permissions
+  ansible.builtin.set_fact:
+    hostpath_guard_containers: >-
+      {{ hostpath_guard_deployments[0].spec.template.spec.containers
+         | selectattr('name', 'equalto', 'hostpath-provisioner') | list }}
+    hostpath_guard_pv_rules: >-
+      {{ hostpath_guard_roles[0].rules | selectattr('resources', 'defined')
+         | selectattr('resources', 'contains', 'persistentvolumes')
+         | selectattr('apiGroups', 'contains', '')
+         | selectattr('verbs', 'contains', 'patch') | list }}
+
+- name: Require a patched host-path provisioner and persistent-volume permissions
+  ansible.builtin.assert:
+    that:
+      - hostpath_guard_containers | length == 1
+      - hostpath_guard_containers[0].image is match('^cdkbot/hostpath-provisioner:[0-9]+\.[0-9]+\.[0-9]+$')
+      - (hostpath_guard_containers[0].image.split(':') | last) is version('1.6.0', '>=')
+      - hostpath_guard_pv_rules | length > 0
+    fail_msg: >-
+      Host-path requires the Canonical provisioner image version 1.6.0 or newer
+      and patch permission on persistent volumes. Reconcile the addon before proceeding.
