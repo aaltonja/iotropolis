@@ -37,17 +37,16 @@ variable "lb_reserved_ip" {
   default     = "192.168.1.129"
 }
 
-variable "ingress_namespace" {
-  description = "Namespace where the NGINX Ingress will be created"
+variable "traefik_namespace" {
+  description = "Kubernetes namespace for the Traefik Helm release"
   type        = string
-  default     = "ingress-nginx"
+  default     = "traefik"
 }
 
-variable "ingress_release_name" {
-  description = "Name of the NGINX Ingress release"
+variable "traefik_release_name" {
+  description = "Helm release name for Traefik"
   type        = string
-  default     = "ingress-nginx-controller"
-
+  default     = "traefik"
 }
 
 variable "zigbee_permit_join" {

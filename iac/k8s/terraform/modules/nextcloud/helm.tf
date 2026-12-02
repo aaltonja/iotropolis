@@ -59,30 +59,7 @@ resource "helm_release" "nextcloud" {
     }
 
     ingress = {
-      enabled   = true
-      className = "nginx"
-      annotations = {
-        "cert-manager.io/cluster-issuer"              = var.cluster_issuer
-        "nginx.ingress.kubernetes.io/proxy-body-size" = "0"
-        "nginx.ingress.kubernetes.io/ssl-redirect"    = "true"
-      }
-      hosts = [
-        {
-          host = "nextcloud.${var.root_domain}"
-          paths = [
-            {
-              path     = "/"
-              pathType = "Prefix"
-            }
-          ]
-        }
-      ]
-      tls = [
-        {
-          secretName = "nextcloud-tls"
-          hosts      = ["nextcloud.${var.root_domain}"]
-        }
-      ]
+      enabled = false
     }
 
     persistence = {

@@ -54,10 +54,11 @@ draft PR links without sending AI-written findings or raw telemetry.
 ## Dependency updates
 
 Renovate checks Helm charts and separately tracks the explicitly pinned
-Zigbee2MQTT and Nextcloud application images inside Terraform Helm values,
-including Nextcloud's image digest. Updating a chart does not override an
-explicit application image tag. Image updates are separate from Helm chart
-updates. Renovate PRs require review and merge; Terraform changes merged to
+Zigbee2MQTT, Nextcloud, and Traefik application images, including Nextcloud's
+image digest. Traefik's chart is tracked separately; Gateway API CRD releases
+are dashboard-only and require a manual bundle and upgrade review. Updating a
+chart does not override an explicit application image tag. Image updates are
+separate from Helm chart updates. Renovate PRs require review and merge; Terraform changes merged to
 `main` are automatically applied to the cluster by the self-hosted runner on
 the Pi. PR validation runs on GitHub-hosted runners and does not receive
 cluster or state credentials.

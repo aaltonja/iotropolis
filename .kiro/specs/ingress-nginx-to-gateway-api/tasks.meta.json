@@ -1,0 +1,692 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Download and commit Gateway API CRD bundle": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209863902
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209868488
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209908016
+      }
+    ],
+    "2.1 Create `modules/traefik/namespace.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209863986
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209910605
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209957386
+      }
+    ],
+    "2.2 Create `modules/traefik/crds.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864027
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209963025
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796210048010
+      }
+    ],
+    "2.3 Create `modules/traefik/helm.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864059
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209965202
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796210050636
+      }
+    ],
+    "2.4 Create `modules/traefik/gateway.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864106
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796210053710
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796210228571
+      }
+    ],
+    "2.5 Create `modules/traefik/certificate.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864153
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796210056087
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796210231256
+      }
+    ],
+    "2.6 Create `modules/traefik/teardown_guard.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864188
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796210058804
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796210233953
+      }
+    ],
+    "2.7 Create `modules/traefik/variables.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864222
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209913776
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209960039
+      }
+    ],
+    "2.8 Create `modules/traefik/outputs.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864254
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796210061172
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796210236390
+      }
+    ],
+    "3.1 Add `module \"traefik\"` block to `iac/k8s/terraform/main.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864286
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796210261160
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796210299110
+      }
+    ],
+    "3.2 Update `iac/k8s/terraform/variables.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864319
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796210263785
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796210301904
+      }
+    ],
+    "4. Checkpoint — apply Traefik module only": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864352
+      },
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796210305362
+      },
+      {
+        "executionId": "29a151f4-ed4a-442c-8ff4-19837f274615",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796211412115
+      },
+      {
+        "executionId": "29a151f4-ed4a-442c-8ff4-19837f274615",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796211437258
+      }
+    ],
+    "5.1 Create `modules/homeassistant/httproute.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864377
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796212644385
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796212693729
+      }
+    ],
+    "5.2 Update `modules/homeassistant/helm.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864408
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796212647038
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796212696486
+      }
+    ],
+    "5.3 Update `modules/homeassistant/variables.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864437
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796212649719
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796212699233
+      }
+    ],
+    "5.4 Update the `module \"homeassistant\"` block in `main.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864467
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213134873
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213288216
+      }
+    ],
+    "6.1 Create `modules/nextcloud/httproute.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864500
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796212652152
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796212702086
+      }
+    ],
+    "6.2 Update `modules/nextcloud/helm.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864532
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796212654857
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796212704849
+      }
+    ],
+    "6.3 Update `modules/nextcloud/variables.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864559
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796212707974
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213057275
+      }
+    ],
+    "6.4 Update the `module \"nextcloud\"` block in `main.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864586
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213137467
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213291115
+      }
+    ],
+    "7.1 Create `modules/zigbee2mqtt/httproute.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864610
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796212710897
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213060006
+      }
+    ],
+    "7.2 Update `modules/zigbee2mqtt/helm.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864641
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796212713675
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213062625
+      }
+    ],
+    "7.3 Update `modules/zigbee2mqtt/variables.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864676
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796212716618
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213065072
+      }
+    ],
+    "7.4 Update the `module \"zigbee2mqtt\"` block in `main.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864705
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213140710
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213293939
+      }
+    ],
+    "8.1 Create `modules/grafana/httproute.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864734
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796212719386
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213067475
+      }
+    ],
+    "8.2 Update `modules/grafana/helm.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864758
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213070561
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213116835
+      }
+    ],
+    "8.3 Update `modules/grafana/variables.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864786
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213072940
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213119339
+      }
+    ],
+    "8.4 Update the `module \"grafana\"` block in `main.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864809
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213143474
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213296413
+      }
+    ],
+    "9.1 Create `modules/uptime-kuma/httproute.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864843
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213075388
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213122210
+      }
+    ],
+    "9.2 Update `modules/uptime-kuma/helm.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864875
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213077825
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213124970
+      }
+    ],
+    "9.3 Update `modules/uptime-kuma/variables.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864901
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213081036
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213127577
+      }
+    ],
+    "9.4 Update the `module \"uptime-kuma\"` block in `main.tf` (if it exists) or add it": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864926
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213145985
+      },
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213299487
+      }
+    ],
+    "10. Checkpoint — apply full service migration": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864954
+      },
+      {
+        "executionId": "8a373e2b-816d-43b6-b5ed-343d7cc68caa",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796214116289
+      }
+    ],
+    "11.1 Create `iac/k8s/terraform/tests/traefik_module.tftest.hcl`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209864985
+      }
+    ],
+    "11.2 Create `iac/k8s/terraform/tests/httproutes.tftest.hcl`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209865010
+      }
+    ],
+    "12.1 Verify external IP assignment and GatewayClass acceptance": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209865042
+      }
+    ],
+    "12.2 Verify Gateway listeners and all five HTTPRoutes": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209865069
+      }
+    ],
+    "12.3 Verify TLS certificate and HTTP→HTTPS redirect": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209865102
+      }
+    ],
+    "12.4 Verify mTLS probes are unaffected": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209865154
+      }
+    ],
+    "13. Checkpoint — integration tests passed, proceed to teardown": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209865186
+      }
+    ],
+    "14.1 Remove the `module \"ingress-nginx\"` block from `main.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209865225
+      }
+    ],
+    "14.2 Remove ingress-nginx variable declarations from `variables.tf`": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209865253
+      }
+    ],
+    "14.3 Delete `modules/ingress/` directory": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209865278
+      }
+    ],
+    "15. Final validation — Terraform state idempotency": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796209865309
+      }
+    ],
+    "2. Create the `modules/traefik/` module scaffold": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796210236429
+      }
+    ],
+    "3. Wire `module \"traefik\"` into root configuration": [
+      {
+        "executionId": "217f44a5-970a-4915-b780-fd3d6fb0c7ad",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796210301936
+      }
+    ],
+    "5. Add HTTPRoute to `modules/homeassistant/`": [
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213288267
+      }
+    ],
+    "6. Add HTTPRoute to `modules/nextcloud/`": [
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213291181
+      }
+    ],
+    "7. Add HTTPRoute to `modules/zigbee2mqtt/`": [
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213293989
+      }
+    ],
+    "8. Add HTTPRoute to `modules/grafana/`": [
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213296454
+      }
+    ],
+    "9. Add HTTPRoute to `modules/uptime-kuma/`": [
+      {
+        "executionId": "b22b9a54-a8a1-47e9-8383-a4809bc076cc",
+        "chatSessionId": "sess_0c81f237-96fe-48ec-adfe-644d7e43c6a0",
+        "timestamp": 1796213299533
+      }
+    ]
+  }
+}

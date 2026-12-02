@@ -19,3 +19,15 @@ variable "cluster_issuer" {
   description = "Cluster issuer name for cert-manager TLS"
   type        = string
 }
+
+variable "gateway_name" {
+  description = "Name of the shared Traefik Gateway"
+  type        = string
+  default     = "traefik-gateway"
+}
+
+variable "gateway_namespace" {
+  description = "Namespace of the shared Traefik Gateway"
+  type        = string
+  default     = "traefik"
+}

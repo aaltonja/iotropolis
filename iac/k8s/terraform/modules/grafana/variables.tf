@@ -46,3 +46,15 @@ variable "telegram_chat_id" {
   description = "Telegram chat ID to send alerts to"
   type        = string
 }
+
+variable "gateway_name" {
+  description = "Name of the shared Traefik Gateway"
+  type        = string
+  default     = "traefik-gateway"
+}
+
+variable "gateway_namespace" {
+  description = "Namespace of the shared Traefik Gateway"
+  type        = string
+  default     = "traefik"
+}

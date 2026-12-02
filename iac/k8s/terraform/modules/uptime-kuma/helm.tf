@@ -11,6 +11,9 @@ resource "helm_release" "uptime_kuma" {
   repository       = "https://helm.irsigler.cloud"
   chart            = "uptime-kuma"
   version          = "4.2.0"
+  timeout          = 300
+  cleanup_on_fail  = true
+  atomic           = true
 
   values = [yamlencode({
     resources = {
@@ -30,30 +33,6 @@ resource "helm_release" "uptime_kuma" {
       size             = "1Gi"
     }
 
-    ingress = {
-      enabled = true
-      annotations = {
-        "nginx.ingress.kubernetes.io/ssl-redirect" = "true"
-        "cert-manager.io/cluster-issuer"           = var.cluster_issuer
-      }
-      ingressClassName = "nginx"
-      hosts = [
-        {
-          host = "status.${var.root_domain}"
-          paths = [
-            {
-              path     = "/"
-              pathType = "Prefix"
-            }
-          ]
-        }
-      ]
-      tls = [
-        {
-          hosts      = ["status.${var.root_domain}"]
-          secretName = "uptime-kuma-tls-cert"
-        }
-      ]
-    }
+    ingress = { enabled = false }
   })]
 }

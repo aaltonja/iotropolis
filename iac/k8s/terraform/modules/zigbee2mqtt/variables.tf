@@ -41,3 +41,15 @@ variable "gui_auth_token" {
   type        = string
   sensitive   = true
 }
+
+variable "gateway_name" {
+  description = "Name of the shared Traefik Gateway"
+  type        = string
+  default     = "traefik-gateway"
+}
+
+variable "gateway_namespace" {
+  description = "Namespace of the shared Traefik Gateway"
+  type        = string
+  default     = "traefik"
+}
