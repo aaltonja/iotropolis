@@ -59,7 +59,7 @@ resource "helm_release" "grafana" {
   create_namespace = false
   repository       = "https://grafana-community.github.io/helm-charts"
   chart            = "grafana"
-  version          = "14.4.1"
+  version          = "14.9.0"
   timeout          = 600
   cleanup_on_fail  = true
   atomic           = true
