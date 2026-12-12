@@ -3,7 +3,7 @@ resource "helm_release" "hass" {
   namespace       = var.namespace
   chart           = "home-assistant"
   repository      = "http://pajikos.github.io/home-assistant-helm-chart/"
-  version         = "0.3.91"
+  version         = "0.3.96"
   timeout         = 600
   cleanup_on_fail = true
   atomic          = true
