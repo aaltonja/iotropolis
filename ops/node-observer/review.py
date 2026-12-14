@@ -57,12 +57,25 @@ def complete_missing_follow_up(report, previous_reports):
         finding["id"] for previous in previous_reports
         for finding in previous["report"]["findings"]
     }
-    followed_ids = {
-        item["finding_id"] for item in follow_up
-        if isinstance(item, dict) and isinstance(item.get("finding_id"), str)
-    }
+    valid_follow_up = []
+    followed_ids = set()
+    invalid_follow_up = False
+    for item in follow_up:
+        identifier = item.get("finding_id") if isinstance(item, dict) else None
+        if (
+            not isinstance(identifier, str)
+            or identifier not in previous_ids
+            or identifier in followed_ids
+        ):
+            invalid_follow_up = True
+            continue
+        valid_follow_up.append(item)
+        followed_ids.add(identifier)
+    if invalid_follow_up:
+        follow_up = valid_follow_up
+        maintenance["follow_up"] = follow_up
     missing_ids = sorted(previous_ids - followed_ids)
-    if not missing_ids:
+    if not missing_ids and not invalid_follow_up:
         return []
 
     for identifier in missing_ids:
@@ -74,17 +87,27 @@ def complete_missing_follow_up(report, previous_reports):
         })
 
     if isinstance(report.get("summary"), str):
-        report["summary"] += (
-            " The agent omitted required prior-finding follow-ups; the runner marked "
-            "them unknown rather than infer their status."
-        )
+        if missing_ids:
+            report["summary"] += (
+                " The agent omitted required prior-finding follow-ups; the runner marked "
+                "them unknown rather than infer their status."
+            )
+        if invalid_follow_up:
+            report["summary"] += (
+                " Duplicate or unknown prior-finding follow-ups were omitted by the runner."
+            )
     actions = maintenance.get("priority_actions")
     if isinstance(actions, list):
-        actions.append(
-            "Manually assess prior findings omitted from follow-up: "
-            + ", ".join(missing_ids)
-            + "."
-        )
+        if missing_ids:
+            actions.append(
+                "Manually assess prior findings omitted from follow-up: "
+                + ", ".join(missing_ids)
+                + "."
+            )
+        if invalid_follow_up:
+            actions.append(
+                "Manually review duplicate or unknown prior-finding follow-ups omitted by the runner."
+            )
     return missing_ids
 
 

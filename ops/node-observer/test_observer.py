@@ -401,6 +401,40 @@ class ReviewerTests(unittest.TestCase):
         self.assertIn("omitted required prior-finding follow-ups", report["summary"])
         self.assertIn("disk-warning", report["maintenance"]["priority_actions"][-1])
 
+    def test_duplicate_and_unknown_prior_follow_ups_are_dropped_and_flagged(self):
+        previous = [
+            {"report": {"findings": [{"id": "restarts"}, {"id": "disk-warning"}]}},
+        ]
+        self.report["maintenance"]["follow_up"] = [
+            {
+                "finding_id": "restarts", "status": "unknown",
+                "assessment": "Current evidence is inconclusive.", "evidence": [],
+            },
+            {
+                "finding_id": "restarts", "status": "unknown",
+                "assessment": "Duplicate assessment.", "evidence": [],
+            },
+            {
+                "finding_id": "invented", "status": "unknown",
+                "assessment": "This was not a prior finding.", "evidence": [],
+            },
+        ]
+
+        review.complete_missing_follow_up(self.report, previous)
+
+        follow_up = self.report["maintenance"]["follow_up"]
+        self.assertEqual(
+            [item["finding_id"] for item in follow_up],
+            ["restarts", "disk-warning"],
+        )
+        self.assertIn("Duplicate or unknown prior-finding follow-ups", self.report["summary"])
+        self.assertIn("omitted required prior-finding follow-ups", self.report["summary"])
+        self.assertTrue(any(
+            "duplicate or unknown" in action
+            for action in self.report["maintenance"]["priority_actions"]
+        ))
+        review.validate_report(self.report, self.snapshot, previous)
+
     def test_review_passes_legacy_findings_to_agent_and_persists_maintenance_digest(self):
         old = self.root / "state/reports/20261007T180154606588Z"
         old.mkdir(parents=True)

@@ -55,7 +55,8 @@ Each `report.json` includes:
 
 If the agent omits a prior finding from `follow_up`, the runner records it as
 `unknown` without evidence, flags the omission in the summary, and adds a
-manual follow-up action. Invalid or unsupported follow-up claims still fail
+manual follow-up action. Duplicate or unknown finding IDs are omitted and
+flagged for manual review; invalid statuses, assessments, or evidence still fail
 validation.
 
 The agent receives prior reports as well as snapshots. The wrapper retrieves
