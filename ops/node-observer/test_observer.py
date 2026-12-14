@@ -166,6 +166,10 @@ class ReviewerTests(unittest.TestCase):
         self.open_prs = []
         self.propose = False
         self.agent_context = {}
+        self.agent_calls = 0
+        self.missing_report_attempts = 0
+        self.agent_response = "Review done"
+        self.agent_prompts = []
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -193,6 +197,8 @@ class ReviewerTests(unittest.TestCase):
             return "\0".join(str(path.relative_to(cwd)) for path in cwd.rglob("*") if path.is_file()) + "\0"
         if arguments[0] == "/opt/node-observer/copilot/copilot":
             self.agent_environments.append(env)
+            self.agent_calls += 1
+            self.agent_prompts.append(arguments[-1])
             self.assertFalse((cwd / ".mcp.json").exists())
             self.assertFalse((cwd / "os/ansible/group_vars/all/vault.yml").exists())
             self.assertIn("--available-tools", arguments)
@@ -205,9 +211,9 @@ class ReviewerTests(unittest.TestCase):
             if self.propose:
                 (cwd / "README.md").write_text("updated docs\n")
                 (cwd / "iac/k8s/terraform/modules/prometheus/helm.tf").write_text("new config\n")
-            if self.report is not None:
+            if self.report is not None and self.agent_calls > self.missing_report_attempts:
                 (cwd / "report.json").write_text(json.dumps(self.report))
-            return "Review done"
+            return self.agent_response
         if arguments[:3] == ["gh", "pr", "create"]:
             return "https://github.com/aaltonja/iotropolis/pull/1\n"
         return ""
@@ -247,6 +253,30 @@ class ReviewerTests(unittest.TestCase):
         self.report = None
         with self.assertRaisesRegex(ValueError, "did not write report.json.*agent-response.txt"):
             self.execute()
+        self.assertEqual(self.agent_calls, 2)
+        self.assertIn("explicitly permitted to write report.json", self.agent_prompts[-1])
+        output = next((self.root / "state/reports").iterdir())
+        self.assertTrue((output / "agent-repair-response.txt").is_file())
+
+    def test_missing_report_recovery_succeeds_after_one_repair_pass(self):
+        self.missing_report_attempts = 1
+        self.execute()
+        self.assertEqual(self.agent_calls, 2)
+        saved = next((self.root / "state/reports").glob("*/report.json"))
+        self.assertEqual(json.loads(saved.read_text()), self.report)
+
+    def test_strict_json_response_is_saved_when_file_write_is_omitted(self):
+        self.report = None
+        self.agent_response = json.dumps({
+            "summary": "Healthy",
+            "findings": [],
+            "proposal": None,
+            "maintenance": {"priority_actions": [], "follow_up": []},
+        })
+        self.execute()
+        self.assertEqual(self.agent_calls, 1)
+        saved = next((self.root / "state/reports").glob("*/report.json"))
+        self.assertEqual(json.loads(saved.read_text())["summary"], "Healthy")
 
     def test_agent_retries_transient_connection_failure_once_then_succeeds(self):
         error = subprocess.CalledProcessError(

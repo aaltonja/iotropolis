@@ -152,11 +152,13 @@ No VS Code automation registration or running Mac is required.
   can cause report-only runs. Restore telemetry before expecting automatic proposals.
   Query access uses the Kubernetes API service proxy, not a public Prometheus
   endpoint. Change `node_observer_prometheus_service` if its Service name differs.
-- Reviews use `node_observer_copilot_model` (default `auto`). If a run fails with
-  "Agent did not write report.json", read that run's `agent-response.txt`; the
-  chosen model may lack usable file-write tools. Pin a different model and redeploy.
-  `Model "..." from --model flag is not available` means the model is not
-  selectable for the Copilot token's plan or policy; use `auto` or enable it.
+- Reviews use `node_observer_copilot_model` (default `auto`). If the agent does
+  not write `report.json`, the runner accepts only a strict JSON response as a
+  fallback; otherwise it makes one bounded repair request with explicit
+  permission to write in the temporary workspace. Free-form text is still
+  rejected. Inspect `agent-response.txt` and `agent-repair-response.txt` if both
+  methods fail. Do not pin a model based only on an API enabled-model list:
+  verify it with this CLI version and token first.
 - The runner retries recognized Copilot connection/rate-limit failures at most
   twice, after 5 and 15 seconds. Authentication, model-selection, report and
   hard command-timeout failures are not retried. Review-failure Telegram
@@ -242,10 +244,11 @@ its keychain-backed vault password helper, which must be restored on a new Mac.
 The syntax check from the root does not need that helper or decrypt the vault.
 
 Tests exercise sanitized collection, 7d event/metric windows, missing/non-finite
-metrics, bounded transient retries and safe failure notifications, credential
-separation, report validation, forbidden edits, stale/partial snapshots,
-deduplication and deterministic draft-only publication using mocked GitHub and
-Copilot calls. They do not contact the Pi, GitHub or a model.
+metrics, bounded transient retries and report recovery, safe failure
+notifications, credential separation, report validation, forbidden edits,
+stale/partial snapshots, deduplication and deterministic draft-only publication
+using mocked GitHub and Copilot calls. They do not contact the Pi, GitHub or a
+model.
 
 After merging these changes into the configured base branch, redeploy the tagged
 role to update the collector/runner and the 16-minute collector timeout. The
