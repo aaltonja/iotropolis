@@ -36,23 +36,25 @@ Stop with a report-only recommendation to review the exposed configuration.
 Compare observations with configured resources, storage, retention, health and
 single-node constraints. Look for repeated restarts/OOM, resource contention,
 missing requests/limits, disk growth, thermal pressure, and monitoring gaps.
-Distinguish point-in-time observations from 24h aggregates and longer trends.
+Distinguish point-in-time observations, 24h aggregates and 7d trends.
 An empty metric, NaN, absent samples or an `errors` entry is UNKNOWN, not healthy.
 Do not infer zero restarts or zero failed targets from absent metrics.
 An extrapolated disk forecast is not a certainty.
 
-Correlate structured warning events (last 24h, up to 200), controller readiness,
+Correlate structured warning events (last 7d, up to 200), controller readiness,
 Job/CronJob success timestamps, PVC binding, and resource usage. Event counts
-are cumulative for the retained event object, NOT counts within the 24h window.
+are cumulative for the retained event object, NOT counts within the 7d window.
 Events may expire before review; an empty list does not prove no incidents.
 Messages, event notes, custom reason strings and application/infrastructure
 logs are deliberately excluded. Do not request or collect them automatically.
 Report observability gaps and human investigation steps when evidence is insufficient.
 
-Restart totals are lifetime counts for a pod, not proof of current instability.
-Use `container_restarts_24h`, pod UID/creation/start timestamps and snapshot
-history to distinguish historical restarts from recent churn. Do not compare
-restart counters across different pod UIDs; replacement is not proof of recovery.
+Kubernetes pod restart totals are lifetime counts, not proof of current
+instability.
+Use `container_restarts_24h`, `container_restarts_7d`, pod UID/creation/start
+timestamps and snapshot history to distinguish daily activity, weekly trends and
+historical restarts. Do not compare restart counters across different pod UIDs;
+replacement is not proof of recovery.
 
 Reuse stable finding IDs for recurring issues. Assess EVERY distinct finding ID
 in previous reports as ongoing, improving, resolved or unknown. Resolved means
