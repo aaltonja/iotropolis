@@ -103,6 +103,18 @@ class NotificationTests(unittest.TestCase):
         self.assertIn("review failed", notify.message("review", "success", None, "aaltonja/iotropolis"))
         self.assertIn("collection failed", notify.message("collector", "exit-code", None, "aaltonja/iotropolis"))
 
+    def test_failure_message_uses_only_allowlisted_category(self):
+        text = notify.message("review", "failure", {
+            "failure_category": "copilot_transient",
+            "detail": "TOKEN and private output",
+        }, "aaltonja/iotropolis")
+        self.assertIn("connection or rate-limit failure after retries", text)
+        self.assertNotIn("TOKEN", text)
+        with self.assertRaisesRegex(ValueError, "failure category"):
+            notify.message("review", "failure", {
+                "failure_category": "private exception text",
+            }, "aaltonja/iotropolis")
+
     def test_partial_and_zero_finding_run_notifications(self):
         text = notify.message("review", "success", {
             "finding_count": 0, "partial": True, "pr_url": None,
@@ -157,6 +169,24 @@ class NotificationTests(unittest.TestCase):
             ) as sender:
                 notify.main()
             self.assertIn("Findings: 3", sender.call_args.args[1])
+            self.assertFalse(receipt.exists())
+
+    def test_failure_hook_reports_current_safe_failure_category(self):
+        invocation = "c" * 32
+        with tempfile.TemporaryDirectory() as temporary:
+            receipt = notify.outcome_path(Path(temporary), invocation)
+            receipt.parent.mkdir()
+            receipt.write_text(json.dumps({"failure_category": "copilot_auth"}))
+            with patch.dict(os.environ, {
+                "MONITOR_INVOCATION_ID": invocation, "MONITOR_SERVICE_RESULT": "failure",
+                "CREDENTIALS_DIRECTORY": temporary,
+            }), patch("sys.argv", [
+                "notify.py", "--stage", "review", "--state", temporary,
+            ]), patch.object(notify, "send") as sender:
+                notify.main()
+            text = sender.call_args.args[1]
+            self.assertIn("Copilot rejected its credential", text)
+            self.assertNotIn(invocation, text)
             self.assertFalse(receipt.exists())
 
     def test_successful_collection_does_not_send_duplicate_notification(self):

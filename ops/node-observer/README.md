@@ -15,12 +15,13 @@ setup are managed by the `github_runner` role. See the
 
 1. A fixed, root-owned collector reads host temperature/load/disk, allowlisted
    Kubernetes node/pod fields, controller/Job/CronJob status, PVC binding,
-   structured warning event metadata from the last 24h, and nine Prometheus
-   instant queries with 24h usage/restart aggregates and a 7d disk forecast.
+   structured warning event metadata from the last 7d, and twelve Prometheus
+   instant queries with 24h recent-use signals, 7d CPU/memory/restart trends
+   and a 7d disk forecast.
    Event messages/notes are never copied; only known reason codes are retained
    (unknown reasons become `Other`). At most 200 recent warnings are included,
    with an explicit truncation flag. Kubernetes event retention may be shorter
-   than 24h; event counts are cumulative, not counts within that window.
+   than 7d; event counts are cumulative, not counts within that window.
 2. A separate `node-observer` user runs the review, without sudo, Docker or
    MicroK8s group membership. Systemd hides live cluster credentials and makes
    the filesystem read-only except its own state directory.
@@ -119,9 +120,11 @@ Default schedule: Mondays at 06:00 Europe/Helsinki, with up to 15 minutes jitter
 This reduces Copilot usage to about four or five scheduled reviews per month;
 credit consumption per review varies, so this does not guarantee Free-plan
 coverage. Manual reviews consume additional credits.
-Metrics and warning events still cover the preceding 24h, not a full week.
-Weekly reviews may miss intervening incidents; continuous Grafana alerts remain
-essential, and retained Kubernetes events may cover even less than 24h.
+Recent-use metrics cover 24h; CPU/memory/restart trends, disk forecast and
+warning-event filtering cover up to 7d. Prometheus history or Kubernetes event
+retention may be shorter, which is reported as incomplete telemetry. Weekly
+reviews may miss intervening incidents; continuous Grafana alerts remain
+essential.
 `Persistent=true` catches up one missed run after boot, not every missed day.
 No VS Code automation registration or running Mac is required.
 
@@ -139,9 +142,14 @@ No VS Code automation registration or running Mac is required.
   latest=$(sudo find /var/lib/node-observer/reports -mindepth 2 -maxdepth 2 -name report.json | sort | tail -1)
   if [ -n "$latest" ]; then sudo python3 -m json.tool "$latest"; else echo "No completed report yet"; fi
   ```
+- Reassess usefulness after 6–8 scheduled runs. For each run, note whether it
+  completed without manual recovery, whether the report suggested a useful
+  action, and whether that action was taken. Use the fixed Telegram result and
+  the private report/journal for evidence; disable or narrow the review if it
+  keeps failing or produces no actionable maintenance value.
 - The collector records unavailable sections explicitly. Fresh installations,
-  absent cAdvisor/thermal metrics or insufficient Prometheus history can cause
-  report-only runs. Restore telemetry before expecting automatic proposals.
+  absent cAdvisor/thermal metrics or insufficient seven-day Prometheus history
+  can cause report-only runs. Restore telemetry before expecting automatic proposals.
   Query access uses the Kubernetes API service proxy, not a public Prometheus
   endpoint. Change `node_observer_prometheus_service` if its Service name differs.
 - Reviews use `node_observer_copilot_model` (default `auto`). If a run fails with
@@ -149,6 +157,11 @@ No VS Code automation registration or running Mac is required.
   chosen model may lack usable file-write tools. Pin a different model and redeploy.
   `Model "..." from --model flag is not available` means the model is not
   selectable for the Copilot token's plan or policy; use `auto` or enable it.
+- The runner retries recognized Copilot connection/rate-limit failures at most
+  twice, after 5 and 15 seconds. Authentication, model-selection, report and
+  hard command-timeout failures are not retried. Review-failure Telegram
+  messages include a fixed, sanitized failure category; detailed diagnostics
+  remain in the Pi's systemd journal and private run directory.
 - Group variables, inventory, observer code and GitHub workflows are read-only
   to the proposal pipeline; suggestions about them remain in reports.
 - Review and merge/close a pending observer draft before the next proposal.
@@ -228,7 +241,8 @@ Run these from the repository root. Running Ansible inside `os/ansible` loads
 its keychain-backed vault password helper, which must be restored on a new Mac.
 The syntax check from the root does not need that helper or decrypt the vault.
 
-Tests exercise sanitized collection, missing/non-finite metrics, credential
+Tests exercise sanitized collection, 7d event/metric windows, missing/non-finite
+metrics, bounded transient retries and safe failure notifications, credential
 separation, report validation, forbidden edits, stale/partial snapshots,
 deduplication and deterministic draft-only publication using mocked GitHub and
 Copilot calls. They do not contact the Pi, GitHub or a model.

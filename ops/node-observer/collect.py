@@ -15,13 +15,16 @@ from urllib.parse import urlencode
 
 QUERIES = {
     "cpu_busy_24h_average_percent": '100 * (1 - avg(avg_over_time(rate(node_cpu_seconds_total{mode="idle"}[5m])[24h:5m])))',
+    "cpu_busy_7d_average_percent": '100 * (1 - avg(avg_over_time(rate(node_cpu_seconds_total{mode="idle"}[5m])[7d:15m])))',
     "memory_used_24h_average_percent": "100 * avg(avg_over_time((1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)[24h:5m]))",
+    "memory_used_7d_average_percent": "100 * avg(avg_over_time((1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)[7d:15m]))",
     "root_disk_free_percent": '100 * min(node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})',
-    "root_disk_free_in_7d_bytes": 'min(predict_linear(node_filesystem_avail_bytes{mountpoint="/"}[24h], 7 * 86400))',
+    "root_disk_free_in_7d_bytes": 'min(predict_linear(node_filesystem_avail_bytes{mountpoint="/"}[7d], 7 * 86400))',
     "temperature_24h_max_celsius": "max(max_over_time(node_hwmon_temp_celsius[24h]))",
     "container_cpu_24h_average_cores": 'sum by (namespace, pod, container) (avg_over_time(rate(container_cpu_usage_seconds_total{container!="",container!="POD"}[5m])[24h:5m]))',
     "container_memory_24h_max_bytes": 'max by (namespace, pod, container) (max_over_time(container_memory_working_set_bytes{container!="",container!="POD"}[24h]))',
     "container_restarts_24h": "sum by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total[24h]))",
+    "container_restarts_7d": "sum by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total[7d]))",
     "scrape_targets_down": "sum(1 - up)",
 }
 
@@ -44,7 +47,7 @@ def events(data, now):
         if not timestamp:
             raise ValueError("Event is missing an observation timestamp")
         observed = datetime.datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
-        if not datetime.timedelta(0) <= now - observed <= datetime.timedelta(hours=24):
+        if not datetime.timedelta(0) <= now - observed <= datetime.timedelta(days=7):
             continue
         if item.get("type") != "Warning":
             continue
@@ -62,7 +65,7 @@ def events(data, now):
         reverse=True,
     )
     return {
-        "window_hours": 24, "available_count": len(output),
+        "window_hours": 168, "available_count": len(output),
         "truncated": len(output) > 200, "items": output[:200],
     }
 

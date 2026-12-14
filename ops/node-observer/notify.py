@@ -12,6 +12,20 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 
+FAILURE_MESSAGES = {
+    "copilot_auth": "Copilot rejected its credential; check or rotate the Copilot token.",
+    "copilot_model": "The selected Copilot model is unavailable to this token.",
+    "copilot_transient": "Copilot had a connection or rate-limit failure after retries.",
+    "copilot_timeout": "The Copilot request exceeded its time limit.",
+    "copilot_failed": "The Copilot review failed; check the Pi journal.",
+    "github_auth": "GitHub rejected its credential; check or rotate the GitHub token.",
+    "github_failed": "A GitHub operation failed; check the Pi journal.",
+    "report_missing": "Copilot did not produce the required report.",
+    "report_invalid": "The generated report failed validation.",
+    "review_failed": "The review failed; check the Pi journal.",
+}
+
+
 def outcome_path(state, invocation):
     if not re.fullmatch(r"[a-f0-9]{32}", invocation):
         raise ValueError("Invalid systemd invocation ID")
@@ -44,7 +58,17 @@ def message(stage, result, outcome, repository):
     if stage == "collector":
         return "Node observer: collection failed.\nNo review completed. Check the Pi's systemd journal."
     if result != "success" or outcome is None:
-        return "Node observer: review failed.\nNo completed outcome confirmed. Check the Pi's systemd journal."
+        if outcome is not None and not isinstance(outcome, dict):
+            raise ValueError("Invalid observer outcome")
+        text = "Node observer: review failed.\n"
+        category = outcome.get("failure_category") if outcome is not None else None
+        if category is not None:
+            if category not in FAILURE_MESSAGES:
+                raise ValueError("Invalid observer failure category")
+            text += FAILURE_MESSAGES[category] + "\n"
+        else:
+            text += "No failure category recorded.\n"
+        return text + "Details remain in the Pi's systemd journal."
     count = outcome["finding_count"]
     if type(count) is not int or count < 0:
         raise ValueError("Invalid finding count")
@@ -126,7 +150,7 @@ def main():
         outcome = None
         if arguments.stage == "review":
             receipt = outcome_path(arguments.state, os.environ["MONITOR_INVOCATION_ID"])
-            if result == "success" and receipt.exists():
+            if receipt.exists():
                 outcome = json.loads(receipt.read_text())
         text = message(arguments.stage, result, outcome, arguments.repository)
         send(Path(os.environ["CREDENTIALS_DIRECTORY"]), text)

@@ -25,15 +25,23 @@ class CollectorTests(unittest.TestCase):
             "count": 2, "lastTimestamp": recent,
         }
         unknown = dict(event, reason="TOKEN")
-        old = dict(event, lastTimestamp=(now - datetime.timedelta(hours=25)).isoformat())
+        within_week = dict(event, lastTimestamp=(now - datetime.timedelta(hours=25)).isoformat())
+        old = dict(event, lastTimestamp=(now - datetime.timedelta(hours=169)).isoformat())
         normal = dict(event, type="Normal")
-        result = collect.events({"items": [event, unknown, old, normal]}, now)
-        self.assertEqual(result["available_count"], 2)
+        result = collect.events({"items": [event, unknown, within_week, old, normal]}, now)
+        self.assertEqual(result["window_hours"], 168)
+        self.assertEqual(result["available_count"], 3)
         self.assertEqual(result["items"][1]["reason"], "Other")
         self.assertNotIn("TOKEN", json.dumps(result))
         result = collect.events({"items": [event] * 201}, now)
         self.assertTrue(result["truncated"])
         self.assertEqual(len(result["items"]), 200)
+
+    def test_prometheus_includes_weekly_load_and_restart_trends(self):
+        self.assertIn("[7d:15m]", collect.QUERIES["cpu_busy_7d_average_percent"])
+        self.assertIn("[7d:15m]", collect.QUERIES["memory_used_7d_average_percent"])
+        self.assertIn("[7d]", collect.QUERIES["container_restarts_7d"])
+        self.assertIn("[7d]", collect.QUERIES["root_disk_free_in_7d_bytes"])
 
     def test_workloads_and_pvcs_exclude_messages_templates_and_volume_details(self):
         item = {
@@ -239,6 +247,80 @@ class ReviewerTests(unittest.TestCase):
         self.report = None
         with self.assertRaisesRegex(ValueError, "did not write report.json.*agent-response.txt"):
             self.execute()
+
+    def test_agent_retries_transient_connection_failure_once_then_succeeds(self):
+        error = subprocess.CalledProcessError(
+            1, [review.COPILOT_COMMAND], stderr="Copilot connection timed out"
+        )
+        with patch.object(review, "run", side_effect=[error, "Review done"]) as runner, patch.object(
+            review.time, "sleep"
+        ) as sleep:
+            result = review.run_agent(["copilot"], self.root, {}, timeout=30)
+        self.assertEqual(result, "Review done")
+        self.assertEqual(runner.call_count, 2)
+        sleep.assert_called_once_with(5)
+
+    def test_agent_does_not_retry_authentication_or_model_errors(self):
+        for detail, category in (
+            ("401 Bad credentials", "copilot_auth"),
+            ('Model "example" is not available', "copilot_model"),
+        ):
+            error = subprocess.CalledProcessError(
+                1, [review.COPILOT_COMMAND], stderr=detail
+            )
+            self.assertEqual(review.failure_category(error), category)
+            with patch.object(review, "run", side_effect=error) as runner, patch.object(
+                review.time, "sleep"
+            ) as sleep:
+                with self.assertRaises(subprocess.CalledProcessError):
+                    review.run_agent(["copilot"], self.root, {}, timeout=30)
+            runner.assert_called_once()
+            sleep.assert_not_called()
+
+    def test_transient_agent_failure_stops_after_bounded_attempts(self):
+        error = subprocess.CalledProcessError(
+            1, [review.COPILOT_COMMAND], stderr="HTTP 503"
+        )
+        with patch.object(review, "run", side_effect=error) as runner, patch.object(
+            review.time, "sleep"
+        ) as sleep:
+            with self.assertRaises(subprocess.CalledProcessError):
+                review.run_agent(["copilot"], self.root, {}, timeout=30)
+        self.assertEqual(runner.call_count, 3)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [5, 15])
+        self.assertEqual(review.failure_category(error), "copilot_transient")
+
+    def test_agent_retry_restores_original_workspace_before_reusing_it(self):
+        workspace = self.root / "workspace"
+        context = workspace / "context"
+        context.mkdir(parents=True)
+        (workspace / "README.md").write_text("original")
+        (context / "snapshot.json").write_text("original context")
+        error = subprocess.CalledProcessError(
+            1, [review.COPILOT_COMMAND], stderr="connection reset"
+        )
+        attempts = 0
+
+        def fake_run(*args, **kwargs):
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                (workspace / "README.md").write_text("partial edit")
+                (context / "snapshot.json").write_text("modified context")
+                (workspace / "report.json").write_text("partial report")
+                (workspace / "unexpected.txt").write_text("partial output")
+                raise error
+            self.assertEqual((workspace / "README.md").read_text(), "original")
+            self.assertEqual((context / "snapshot.json").read_text(), "original context")
+            self.assertFalse((workspace / "report.json").exists())
+            self.assertFalse((workspace / "unexpected.txt").exists())
+            return "Review done"
+
+        with patch.object(review, "run", side_effect=fake_run), patch.object(
+            review.time, "sleep"
+        ):
+            result = review.run_agent(["copilot"], workspace, {}, timeout=30)
+        self.assertEqual(result, "Review done")
 
     def test_prior_findings_require_current_evidence_and_complete_follow_up(self):
         previous = [{"report": {"findings": [{"id": "restarts"}]}}]
@@ -467,13 +549,18 @@ class ReviewerTests(unittest.TestCase):
 
     def test_failure_exits_cleanly_without_traceback(self):
         argv = ["review.py", "--snapshot", "missing.json", "--state", str(self.root / "state")]
-        with patch.object(sys, "argv", argv), patch.object(
+        invocation = "d" * 32
+        with patch.dict(os.environ, {"INVOCATION_ID": invocation}), patch.object(
+            sys, "argv", argv
+        ), patch.object(
             review, "review", side_effect=ValueError("merge setup first")
         ), patch("sys.stderr", new_callable=io.StringIO) as stderr:
             with self.assertRaises(SystemExit) as exit_status:
                 review.main()
         self.assertEqual(exit_status.exception.code, 1)
         self.assertIn("review failed: ValueError: merge setup first", stderr.getvalue())
+        receipt = self.root / "state/outcomes" / f"{invocation}.json"
+        self.assertEqual(json.loads(receipt.read_text()), {"failure_category": "review_failed"})
 
     def test_secret_and_observer_configuration_are_not_editable(self):
         for path in (
