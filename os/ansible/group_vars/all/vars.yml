@@ -45,8 +45,8 @@ github_runner_service_enabled: true
 github_runner_telegram_enabled: true
 github_runner_version: "2.338.2"
 github_runner_sha256: "670adb2f268fe21dcbb58b3db0e0aa9d5b3bddfe2c651481336e561ff86de945"
-github_runner_terraform_version: "1.17.1"
-github_runner_terraform_sha256: "988e950a1c23058093b0e66ab2d5fb53fc18345ecfbd5871acf51dbac9325edd"
+github_runner_terraform_version: "1.17.3"
+github_runner_terraform_sha256: "f776c79bfd8ab9c2ddef36a2a2c27b8b44f9cd0ab56f7e6ce1e39e5884a985db"
 
 # Timer remains gated until production backup and isolated restore checks pass.
 restic_backup_enabled: true

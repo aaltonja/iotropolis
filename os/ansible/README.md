@@ -146,7 +146,7 @@ All non-secret variables are in [`group_vars/all/vars.yml`](group_vars/all/vars.
 | `github_runner_telegram_enabled` | `true` | Copy the existing `vault_node_observer_telegram_token` and `vault_node_observer_telegram_chat_id` into private runner-owned files for deploy status; false removes those copies |
 | `github_runner_version` | `2.338.2` | Initial Linux ARM64 runner release; existing installations self-update and are not overwritten or downgraded by this role |
 | `github_runner_sha256` | See `vars.yml` | Verified SHA-256 of the initial runner archive; update together with the version |
-| `github_runner_terraform_version` | `1.17.1` | Terraform installed on the Pi for manual deployment checks; keep aligned with both Terraform workflows |
+| `github_runner_terraform_version` | `1.17.3` | Terraform installed on the Pi for manual deployment checks; keep aligned with both Terraform workflows |
 | `github_runner_terraform_sha256` | See `vars.yml` | SHA-256 from the official Terraform Linux ARM64 release checksums; update with the Terraform version |
 | `restic_backup_enabled` | `true` | Foundation installed on the current Pi; does not initialize, schedule, delete or disable existing backups |
 | `restic_backup_schedule_enabled` | `true` | Daily backup timer and 7/4/3 retention; enabled after successful isolated production recovery |
