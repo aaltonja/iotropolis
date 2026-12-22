@@ -25,15 +25,23 @@ class CollectorTests(unittest.TestCase):
             "count": 2, "lastTimestamp": recent,
         }
         unknown = dict(event, reason="TOKEN")
-        old = dict(event, lastTimestamp=(now - datetime.timedelta(hours=25)).isoformat())
+        within_week = dict(event, lastTimestamp=(now - datetime.timedelta(hours=25)).isoformat())
+        old = dict(event, lastTimestamp=(now - datetime.timedelta(hours=169)).isoformat())
         normal = dict(event, type="Normal")
-        result = collect.events({"items": [event, unknown, old, normal]}, now)
-        self.assertEqual(result["available_count"], 2)
+        result = collect.events({"items": [event, unknown, within_week, old, normal]}, now)
+        self.assertEqual(result["window_hours"], 168)
+        self.assertEqual(result["available_count"], 3)
         self.assertEqual(result["items"][1]["reason"], "Other")
         self.assertNotIn("TOKEN", json.dumps(result))
         result = collect.events({"items": [event] * 201}, now)
         self.assertTrue(result["truncated"])
         self.assertEqual(len(result["items"]), 200)
+
+    def test_prometheus_includes_weekly_load_and_restart_trends(self):
+        self.assertIn("[7d:15m]", collect.QUERIES["cpu_busy_7d_average_percent"])
+        self.assertIn("[7d:15m]", collect.QUERIES["memory_used_7d_average_percent"])
+        self.assertIn("[7d]", collect.QUERIES["container_restarts_7d"])
+        self.assertIn("[7d]", collect.QUERIES["root_disk_free_in_7d_bytes"])
 
     def test_workloads_and_pvcs_exclude_messages_templates_and_volume_details(self):
         item = {
@@ -158,6 +166,10 @@ class ReviewerTests(unittest.TestCase):
         self.open_prs = []
         self.propose = False
         self.agent_context = {}
+        self.agent_calls = 0
+        self.missing_report_attempts = 0
+        self.agent_response = "Review done"
+        self.agent_prompts = []
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -185,6 +197,8 @@ class ReviewerTests(unittest.TestCase):
             return "\0".join(str(path.relative_to(cwd)) for path in cwd.rglob("*") if path.is_file()) + "\0"
         if arguments[0] == "/opt/node-observer/copilot/copilot":
             self.agent_environments.append(env)
+            self.agent_calls += 1
+            self.agent_prompts.append(arguments[-1])
             self.assertFalse((cwd / ".mcp.json").exists())
             self.assertFalse((cwd / "os/ansible/group_vars/all/vault.yml").exists())
             self.assertIn("--available-tools", arguments)
@@ -197,9 +211,9 @@ class ReviewerTests(unittest.TestCase):
             if self.propose:
                 (cwd / "README.md").write_text("updated docs\n")
                 (cwd / "iac/k8s/terraform/modules/prometheus/helm.tf").write_text("new config\n")
-            if self.report is not None:
+            if self.report is not None and self.agent_calls > self.missing_report_attempts:
                 (cwd / "report.json").write_text(json.dumps(self.report))
-            return "Review done"
+            return self.agent_response
         if arguments[:3] == ["gh", "pr", "create"]:
             return "https://github.com/aaltonja/iotropolis/pull/1\n"
         return ""
@@ -239,6 +253,104 @@ class ReviewerTests(unittest.TestCase):
         self.report = None
         with self.assertRaisesRegex(ValueError, "did not write report.json.*agent-response.txt"):
             self.execute()
+        self.assertEqual(self.agent_calls, 2)
+        self.assertIn("explicitly permitted to write report.json", self.agent_prompts[-1])
+        output = next((self.root / "state/reports").iterdir())
+        self.assertTrue((output / "agent-repair-response.txt").is_file())
+
+    def test_missing_report_recovery_succeeds_after_one_repair_pass(self):
+        self.missing_report_attempts = 1
+        self.execute()
+        self.assertEqual(self.agent_calls, 2)
+        saved = next((self.root / "state/reports").glob("*/report.json"))
+        self.assertEqual(json.loads(saved.read_text()), self.report)
+
+    def test_strict_json_response_is_saved_when_file_write_is_omitted(self):
+        self.report = None
+        self.agent_response = json.dumps({
+            "summary": "Healthy",
+            "findings": [],
+            "proposal": None,
+            "maintenance": {"priority_actions": [], "follow_up": []},
+        })
+        self.execute()
+        self.assertEqual(self.agent_calls, 1)
+        saved = next((self.root / "state/reports").glob("*/report.json"))
+        self.assertEqual(json.loads(saved.read_text())["summary"], "Healthy")
+
+    def test_agent_retries_transient_connection_failure_once_then_succeeds(self):
+        error = subprocess.CalledProcessError(
+            1, [review.COPILOT_COMMAND], stderr="Copilot connection timed out"
+        )
+        with patch.object(review, "run", side_effect=[error, "Review done"]) as runner, patch.object(
+            review.time, "sleep"
+        ) as sleep:
+            result = review.run_agent(["copilot"], self.root, {}, timeout=30)
+        self.assertEqual(result, "Review done")
+        self.assertEqual(runner.call_count, 2)
+        sleep.assert_called_once_with(5)
+
+    def test_agent_does_not_retry_authentication_or_model_errors(self):
+        for detail, category in (
+            ("401 Bad credentials", "copilot_auth"),
+            ('Model "example" is not available', "copilot_model"),
+        ):
+            error = subprocess.CalledProcessError(
+                1, [review.COPILOT_COMMAND], stderr=detail
+            )
+            self.assertEqual(review.failure_category(error), category)
+            with patch.object(review, "run", side_effect=error) as runner, patch.object(
+                review.time, "sleep"
+            ) as sleep:
+                with self.assertRaises(subprocess.CalledProcessError):
+                    review.run_agent(["copilot"], self.root, {}, timeout=30)
+            runner.assert_called_once()
+            sleep.assert_not_called()
+
+    def test_transient_agent_failure_stops_after_bounded_attempts(self):
+        error = subprocess.CalledProcessError(
+            1, [review.COPILOT_COMMAND], stderr="HTTP 503"
+        )
+        with patch.object(review, "run", side_effect=error) as runner, patch.object(
+            review.time, "sleep"
+        ) as sleep:
+            with self.assertRaises(subprocess.CalledProcessError):
+                review.run_agent(["copilot"], self.root, {}, timeout=30)
+        self.assertEqual(runner.call_count, 3)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [5, 15])
+        self.assertEqual(review.failure_category(error), "copilot_transient")
+
+    def test_agent_retry_restores_original_workspace_before_reusing_it(self):
+        workspace = self.root / "workspace"
+        context = workspace / "context"
+        context.mkdir(parents=True)
+        (workspace / "README.md").write_text("original")
+        (context / "snapshot.json").write_text("original context")
+        error = subprocess.CalledProcessError(
+            1, [review.COPILOT_COMMAND], stderr="connection reset"
+        )
+        attempts = 0
+
+        def fake_run(*args, **kwargs):
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                (workspace / "README.md").write_text("partial edit")
+                (context / "snapshot.json").write_text("modified context")
+                (workspace / "report.json").write_text("partial report")
+                (workspace / "unexpected.txt").write_text("partial output")
+                raise error
+            self.assertEqual((workspace / "README.md").read_text(), "original")
+            self.assertEqual((context / "snapshot.json").read_text(), "original context")
+            self.assertFalse((workspace / "report.json").exists())
+            self.assertFalse((workspace / "unexpected.txt").exists())
+            return "Review done"
+
+        with patch.object(review, "run", side_effect=fake_run), patch.object(
+            review.time, "sleep"
+        ):
+            result = review.run_agent(["copilot"], workspace, {}, timeout=30)
+        self.assertEqual(result, "Review done")
 
     def test_prior_findings_require_current_evidence_and_complete_follow_up(self):
         previous = [{"report": {"findings": [{"id": "restarts"}]}}]
@@ -288,6 +400,40 @@ class ReviewerTests(unittest.TestCase):
         self.assertEqual(omitted["evidence"], [])
         self.assertIn("omitted required prior-finding follow-ups", report["summary"])
         self.assertIn("disk-warning", report["maintenance"]["priority_actions"][-1])
+
+    def test_duplicate_and_unknown_prior_follow_ups_are_dropped_and_flagged(self):
+        previous = [
+            {"report": {"findings": [{"id": "restarts"}, {"id": "disk-warning"}]}},
+        ]
+        self.report["maintenance"]["follow_up"] = [
+            {
+                "finding_id": "restarts", "status": "unknown",
+                "assessment": "Current evidence is inconclusive.", "evidence": [],
+            },
+            {
+                "finding_id": "restarts", "status": "unknown",
+                "assessment": "Duplicate assessment.", "evidence": [],
+            },
+            {
+                "finding_id": "invented", "status": "unknown",
+                "assessment": "This was not a prior finding.", "evidence": [],
+            },
+        ]
+
+        review.complete_missing_follow_up(self.report, previous)
+
+        follow_up = self.report["maintenance"]["follow_up"]
+        self.assertEqual(
+            [item["finding_id"] for item in follow_up],
+            ["restarts", "disk-warning"],
+        )
+        self.assertIn("Duplicate or unknown prior-finding follow-ups", self.report["summary"])
+        self.assertIn("omitted required prior-finding follow-ups", self.report["summary"])
+        self.assertTrue(any(
+            "duplicate or unknown" in action
+            for action in self.report["maintenance"]["priority_actions"]
+        ))
+        review.validate_report(self.report, self.snapshot, previous)
 
     def test_review_passes_legacy_findings_to_agent_and_persists_maintenance_digest(self):
         old = self.root / "state/reports/20261007T180154606588Z"
@@ -467,13 +613,18 @@ class ReviewerTests(unittest.TestCase):
 
     def test_failure_exits_cleanly_without_traceback(self):
         argv = ["review.py", "--snapshot", "missing.json", "--state", str(self.root / "state")]
-        with patch.object(sys, "argv", argv), patch.object(
+        invocation = "d" * 32
+        with patch.dict(os.environ, {"INVOCATION_ID": invocation}), patch.object(
+            sys, "argv", argv
+        ), patch.object(
             review, "review", side_effect=ValueError("merge setup first")
         ), patch("sys.stderr", new_callable=io.StringIO) as stderr:
             with self.assertRaises(SystemExit) as exit_status:
                 review.main()
         self.assertEqual(exit_status.exception.code, 1)
         self.assertIn("review failed: ValueError: merge setup first", stderr.getvalue())
+        receipt = self.root / "state/outcomes" / f"{invocation}.json"
+        self.assertEqual(json.loads(receipt.read_text()), {"failure_category": "review_failed"})
 
     def test_secret_and_observer_configuration_are_not_editable(self):
         for path in (
