@@ -11,7 +11,7 @@ resource "helm_release" "prometheus" {
   create_namespace = false
   repository       = "https://prometheus-community.github.io/helm-charts"
   chart            = "prometheus"
-  version          = "29.47.2"
+  version          = "29.49.0"
   timeout          = 600
 
   values = [yamlencode({
