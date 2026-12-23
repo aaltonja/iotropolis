@@ -3,7 +3,7 @@ resource "helm_release" "nextcloud" {
   namespace  = var.namespace
   chart      = "nextcloud"
   repository = "https://nextcloud.github.io/helm/"
-  version    = "9.4.1" # chart defaults to app 35.0.2; image below remains pinned separately
+  version    = "9.4.7" # chart defaults to app 35.0.2; image below remains pinned separately
   timeout    = 1200
 
   values = [yamlencode({
