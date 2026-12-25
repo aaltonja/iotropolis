@@ -9,7 +9,7 @@ resource "helm_release" "nextcloud" {
   values = [yamlencode({
     image = {
       repository = "nextcloud"
-      tag        = "35.0.2-apache@sha256:786c102155d2717ba0f53a62b3fdd7a1354edc48e800b94dbe32294d9a5752a2"
+      tag        = "35.0.4-apache@sha256:8c1f902eaa3790823facb734357a6697d606ef483a19a9db2b4999635085cfe1"
       pullPolicy = "IfNotPresent"
     }
 
